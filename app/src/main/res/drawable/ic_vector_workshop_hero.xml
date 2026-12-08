@@ -1,0 +1,181 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="240dp"
+    android:height="120dp"
+    android:viewportWidth="240"
+    android:viewportHeight="120">
+
+    <!-- Subtle workshop bay radial backdrop -->
+    <path
+        android:fillColor="#12D32F2F"
+        android:pathData="M24,96 C24,42 216,42 216,96 Z" />
+
+    <!-- Garage ground shadow under chassis -->
+    <path
+        android:fillColor="#2E000000"
+        android:pathData="M26,99 C26,95 65,93 120,93 C175,93 214,95 214,99 C214,103 175,105 120,105 C65,105 26,103 26,99 Z" />
+
+    <!-- Floor horizon trim -->
+    <path
+        android:fillColor="#37474F"
+        android:pathData="M14,103 L226,103 L220,106 L20,106 Z" />
+
+    <!-- Rear diffuser & lower front splitter -->
+    <path
+        android:fillColor="#1C222B"
+        android:pathData="M26,82 L214,82 L217,87 L203,90 L35,90 L23,86 Z" />
+
+    <!-- Primary sculpted sport sedan silhouette -->
+    <path
+        android:fillColor="#C62828"
+        android:pathData="M24,78 C24,70 26,64 31,59 L36,56 L58,40 C66,34 79,31 97,31 L126,31 C138,31 149,35 159,44 L173,56 L202,60 C212,62 218,68 219,76 L219,84 L199,84 C199,72 190,64 179,64 C168,64 159,72 159,84 L81,84 C81,72 72,64 61,64 C50,64 41,72 41,84 L24,84 Z" />
+
+    <!-- Upper fender & roofline sheen highlight -->
+    <path
+        android:fillColor="#E53935"
+        android:pathData="M34,58 L59,41 C67,35 79,32 97,32 L126,32 C137,32 147,36 157,44 L172,57 L202,61 C210,63 215,67 217,73 L172,64 L40,65 Z" />
+
+    <!-- Wheel arch recesses -->
+    <path
+        android:fillColor="#11151B"
+        android:pathData="M43,84 C43,72 51,64 61,64 C71,64 79,72 79,84 Z" />
+    <path
+        android:fillColor="#11151B"
+        android:pathData="M161,84 C161,72 169,64 179,64 C189,64 197,72 197,84 Z" />
+
+    <!-- Wheel arch lip trim -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#263238"
+        android:strokeWidth="2"
+        android:pathData="M42,84 C42,71 50,63 61,63 C72,63 80,71 80,84" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#263238"
+        android:strokeWidth="2"
+        android:pathData="M160,84 C160,71 168,63 179,63 C190,63 198,71 198,84" />
+
+    <!-- Tinted greenhouse glass -->
+    <path
+        android:fillColor="#1C242F"
+        android:pathData="M61,55 L74,42 C80,37 89,35 101,35 L125,35 C135,35 144,38 153,46 L163,55 Z" />
+
+    <!-- Window glare & diagonal reflection -->
+    <path
+        android:fillColor="#3D5166"
+        android:pathData="M79,41 C84,38 92,37 101,37 L111,37 L96,53 L68,53 Z" />
+    <path
+        android:fillColor="#304152"
+        android:pathData="M126,37 L136,38 L121,53 L112,53 Z" />
+
+    <!-- Black B-pillar & window trim -->
+    <path
+        android:fillColor="#10141A"
+        android:pathData="M111,35 L117,35 L115,55 L109,55 Z" />
+    <path
+        android:fillColor="#10141A"
+        android:pathData="M144,41 L147,42 L149,55 L145,55 Z" />
+
+    <!-- Side mirror -->
+    <path
+        android:fillColor="#263238"
+        android:pathData="M146,54 L156,51 C158,51 159,52 159,54 C159,56 157,57 154,57 L146,57 Z" />
+
+    <!-- Door seam & shoulder character crease -->
+    <path
+        android:fillColor="#9B1B1B"
+        android:pathData="M83,61 L167,62 L167,63.5 L83,62.5 Z" />
+    <path
+        android:fillColor="#8E1818"
+        android:pathData="M113,56 L114.2,56 L112.5,82 L111.3,82 Z" />
+    <path
+        android:fillColor="#FF6D00"
+        android:pathData="M34,68 L175,67.5 L175,69.2 L33,69.7 Z" />
+
+    <!-- Flush door handles -->
+    <path
+        android:fillColor="#ECEFF1"
+        android:pathData="M99,59 L106,59 L106,61 L99,61 Z" />
+    <path
+        android:fillColor="#ECEFF1"
+        android:pathData="M126,59 L133,59 L133,61 L126,61 Z" />
+
+    <!-- Lower side skirt & aero vent -->
+    <path
+        android:fillColor="#222A35"
+        android:pathData="M81,82 L159,82 L157,86 L83,86 Z" />
+    <path
+        android:fillColor="#181D24"
+        android:pathData="M201,75 L217,75 L216,82 L199,82 Z" />
+
+    <!-- Sleek LED headlight & amber DRL -->
+    <path
+        android:fillColor="#FFF8E1"
+        android:pathData="M196,65 L215,67 C217,68 217,71 214,72 L201,71 Z" />
+    <path
+        android:fillColor="#FFCA28"
+        android:pathData="M197,70 L215,71.2 L214,72.6 L198,71.5 Z" />
+
+    <!-- Sleek LED taillight & trunk reflector -->
+    <path
+        android:fillColor="#FF5252"
+        android:pathData="M25,62 L37,62 L35,66 L24,66 Z" />
+    <path
+        android:fillColor="#FFCA28"
+        android:pathData="M25,66 L32,66 L31,68 L24,68 Z" />
+
+    <!-- Rear Wheel: Tire, Brake Rotor, Caliper, 5-Spoke Alloy Rim -->
+    <path
+        android:fillColor="#14181E"
+        android:pathData="M61,68 A16,16 0 1,0 61,100 A16,16 0 1,0 61,68 Z" />
+    <path
+        android:fillColor="#262E3A"
+        android:pathData="M61,71.5 A12.5,12.5 0 1,0 61,96.5 A12.5,12.5 0 1,0 61,71.5 Z" />
+    <path
+        android:fillColor="#1C222B"
+        android:pathData="M61,73.5 A10.5,10.5 0 1,0 61,94.5 A10.5,10.5 0 1,0 61,73.5 Z" />
+    <path
+        android:fillColor="#546E7A"
+        android:pathData="M61,76.5 A7.5,7.5 0 1,0 61,91.5 A7.5,7.5 0 1,0 61,76.5 Z" />
+    <path
+        android:fillColor="#D32F2F"
+        android:pathData="M53,79 C52,82 52,86 53,89 L56,88 L56,80 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#CFD8DC"
+        android:strokeWidth="1.6"
+        android:pathData="M61,73.5 A10.5,10.5 0 1,0 61,94.5 A10.5,10.5 0 1,0 61,73.5 Z" />
+    <path
+        android:fillColor="#ECEFF1"
+        android:pathData="M60,73.5 L62,73.5 L61.8,84 L60.2,84 Z M61,84 L71,80.5 L71.6,82.3 L61.5,85.2 Z M61,84 L67.6,92.2 L66,93.4 L59.8,85 Z M61,84 L55.8,93.2 L54.2,92 L60.2,84 Z M61,84 L51,80.8 L51.6,79 L61.5,82.8 Z" />
+    <path
+        android:fillColor="#FF6D00"
+        android:pathData="M61,81.8 A2.2,2.2 0 1,0 61,86.2 A2.2,2.2 0 1,0 61,81.8 Z" />
+
+    <!-- Front Wheel: Tire, Brake Rotor, Caliper, 5-Spoke Alloy Rim -->
+    <path
+        android:fillColor="#14181E"
+        android:pathData="M179,68 A16,16 0 1,0 179,100 A16,16 0 1,0 179,68 Z" />
+    <path
+        android:fillColor="#262E3A"
+        android:pathData="M179,71.5 A12.5,12.5 0 1,0 179,96.5 A12.5,12.5 0 1,0 179,71.5 Z" />
+    <path
+        android:fillColor="#1C222B"
+        android:pathData="M179,73.5 A10.5,10.5 0 1,0 179,94.5 A10.5,10.5 0 1,0 179,73.5 Z" />
+    <path
+        android:fillColor="#546E7A"
+        android:pathData="M179,76.5 A7.5,7.5 0 1,0 179,91.5 A7.5,7.5 0 1,0 179,76.5 Z" />
+    <path
+        android:fillColor="#D32F2F"
+        android:pathData="M171,79 C170,82 170,86 171,89 L174,88 L174,80 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#CFD8DC"
+        android:strokeWidth="1.6"
+        android:pathData="M179,73.5 A10.5,10.5 0 1,0 179,94.5 A10.5,10.5 0 1,0 179,73.5 Z" />
+    <path
+        android:fillColor="#ECEFF1"
+        android:pathData="M178,73.5 L180,73.5 L179.8,84 L178.2,84 Z M179,84 L189,80.5 L189.6,82.3 L179.5,85.2 Z M179,84 L185.6,92.2 L184,93.4 L177.8,85 Z M179,84 L173.8,93.2 L172.2,92 L178.2,84 Z M179,84 L169,80.8 L169.6,79 L179.5,82.8 Z" />
+    <path
+        android:fillColor="#FF6D00"
+        android:pathData="M179,81.8 A2.2,2.2 0 1,0 179,86.2 A2.2,2.2 0 1,0 179,81.8 Z" />
+</vector>

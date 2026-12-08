@@ -1,0 +1,349 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all reads and writes by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidWorkStatus(status) {
+      return status in ['Estimate Given', 'Approved', 'In Progress', 'Ready', 'Delivered'];
+    }
+
+    function isValidFollowUpStatus(status) {
+      return status in ['None', 'Pending Call', 'Estimate Sent', 'Awaiting Approval', 'Ready for Pickup', 'Payment Follow-Up', 'Completed'];
+    }
+
+    function isValidJobType(jobType) {
+      return jobType in ['Cash / Regular', 'Insurance Claim'];
+    }
+
+    function isValidPolicyType(policyType) {
+      return policyType in ['Cashless', 'Normal'];
+    }
+
+    function isValidSurveyStage(stage) {
+      return stage in ['Intimated', 'Survey Pending', 'Work Approved', 'Re-Inspection Done', 'DO / Liability Issued'];
+    }
+
+    function isValidRepairOrder(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId.size() <= 128 &&
+             data.orderNo is string && data.orderNo.size() <= 64 &&
+             data.date is string && data.date.size() <= 32 &&
+             data.customerName is string && data.customerName.size() <= 200 &&
+             data.phone is string && data.phone.size() <= 40 &&
+             data.address is string && data.address.size() <= 500 &&
+             data.vehicleRegNo is string && data.vehicleRegNo.size() <= 64 &&
+             (!('jobType' in data) || isValidJobType(data.jobType)) &&
+             (!('policyType' in data) || isValidPolicyType(data.policyType)) &&
+             (!('insuranceCompany' in data) || (data.insuranceCompany is string && data.insuranceCompany.size() <= 150)) &&
+             data.claimRefNo is string && data.claimRefNo.size() <= 128 &&
+             (!('policyNumber' in data) || (data.policyNumber is string && data.policyNumber.size() <= 128)) &&
+             (!('policyExpiryDate' in data) || (data.policyExpiryDate is string && data.policyExpiryDate.size() <= 32)) &&
+             (!('surveyorName' in data) || (data.surveyorName is string && data.surveyorName.size() <= 150)) &&
+             (!('surveyorPhone' in data) || (data.surveyorPhone is string && data.surveyorPhone.size() <= 40)) &&
+             (!('surveyStage' in data) || isValidSurveyStage(data.surveyStage)) &&
+             data.chassisNo is string && data.chassisNo.size() <= 128 &&
+             (!('engineNo' in data) || (data.engineNo is string && data.engineNo.size() <= 128)) &&
+             data.carModel is string && data.carModel.size() <= 128 &&
+             data.colour is string && data.colour.size() <= 64 &&
+             data.kmsDriven is string && data.kmsDriven.size() <= 32 &&
+             data.entryDate is string && data.entryDate.size() <= 32 &&
+             data.exitDate is string && data.exitDate.size() <= 32 &&
+             isValidWorkStatus(data.workStatus) &&
+             (!('followUpDate' in data) || (data.followUpDate is string && data.followUpDate.size() <= 32)) &&
+             (!('followUpStatus' in data) || isValidFollowUpStatus(data.followUpStatus)) &&
+             (!('followUpNotes' in data) || (data.followUpNotes is string && data.followUpNotes.size() <= 500)) &&
+             (!('lastContactedDate' in data) || (data.lastContactedDate is string && data.lastContactedDate.size() <= 32)) &&
+             (!('pinned' in data) || data.pinned is bool) &&
+             data.workLines is list && data.workLines.size() <= 30 &&
+             (data.workLines.size() == 0 || data.workLines[0] is map) &&
+             data.additionalWorkLines is list && data.additionalWorkLines.size() <= 50 &&
+             (data.additionalWorkLines.size() == 0 || data.additionalWorkLines[0] is map) &&
+             data.parts is list && data.parts.size() <= 100 &&
+             (data.parts.size() == 0 || data.parts[0] is map) &&
+             (!('materialUsages' in data) || (data.materialUsages is list && data.materialUsages.size() <= 100 && (data.materialUsages.size() == 0 || data.materialUsages[0] is map))) &&
+             (!('includeMaterialsInReceipt' in data) || data.includeMaterialsInReceipt is bool) &&
+             (!('isLumpSumDeal' in data) || data.isLumpSumDeal is bool) &&
+             (!('lumpSumAmount' in data) || (data.lumpSumAmount is number && data.lumpSumAmount >= 0)) &&
+             (!('lumpSumReceiptMode' in data) || data.lumpSumReceiptMode in ['COMBINED_PACKAGE', 'ITEMIZED_WITH_ADJUSTMENT']) &&
+             data.payments is list && data.payments.size() <= 200 &&
+             (data.payments.size() == 0 || data.payments[0] is map) &&
+             data.createdAtMillis is int &&
+             data.updatedAtMillis is int;
+    }
+
+    match /users/{userId}/repairOrders/{orderId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(orderId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(orderId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'orderNo', 'date', 'customerName', 'phone', 'address',
+                         'vehicleRegNo', 'claimRefNo', 'chassisNo', 'carModel', 'colour',
+                         'kmsDriven', 'entryDate', 'exitDate', 'workStatus',
+                         'workLines', 'additionalWorkLines', 'parts', 'payments',
+                         'createdAtMillis', 'updatedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'orderNo', 'date', 'customerName', 'phone', 'address',
+                         'vehicleRegNo', 'jobType', 'policyType', 'insuranceCompany',
+                         'claimRefNo', 'policyNumber', 'policyExpiryDate',
+                         'surveyorName', 'surveyorPhone', 'surveyStage',
+                         'chassisNo', 'engineNo', 'carModel', 'colour',
+                         'kmsDriven', 'entryDate', 'exitDate', 'workStatus',
+                         'followUpDate', 'followUpStatus', 'followUpNotes', 'lastContactedDate',
+                         'pinned',
+                         'workLines', 'additionalWorkLines', 'parts',
+                         'materialUsages', 'includeMaterialsInReceipt',
+                         'isLumpSumDeal', 'lumpSumAmount', 'lumpSumReceiptMode',
+                         'payments',
+                         'createdAtMillis', 'updatedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       isValidRepairOrder(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(orderId) &&
+                       isValidRepairOrder(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().createdAtMillis == existing().createdAtMillis &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'orderNo', 'date', 'customerName', 'phone', 'address',
+                         'vehicleRegNo', 'jobType', 'policyType', 'insuranceCompany',
+                         'claimRefNo', 'policyNumber', 'policyExpiryDate',
+                         'surveyorName', 'surveyorPhone', 'surveyStage',
+                         'chassisNo', 'engineNo', 'carModel', 'colour',
+                         'kmsDriven', 'entryDate', 'exitDate', 'workStatus',
+                         'followUpDate', 'followUpStatus', 'followUpNotes', 'lastContactedDate',
+                         'pinned',
+                         'workLines', 'additionalWorkLines', 'parts',
+                         'materialUsages', 'includeMaterialsInReceipt',
+                         'isLumpSumDeal', 'lumpSumAmount', 'lumpSumReceiptMode',
+                         'payments',
+                         'updatedAtMillis', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(orderId);
+    }
+
+    function isValidVendorCatalog(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId.size() <= 128 &&
+             data.customCategories is list && data.customCategories.size() <= 60 &&
+             (data.customCategories.size() == 0 || data.customCategories[0] is string) &&
+             data.vendors is list && data.vendors.size() <= 200 &&
+             (data.vendors.size() == 0 || data.vendors[0] is map) &&
+             (!('deletedVendorKeys' in data) || (data.deletedVendorKeys is list && data.deletedVendorKeys.size() <= 500 && (data.deletedVendorKeys.size() == 0 || data.deletedVendorKeys[0] is string))) &&
+             (!('screwSizes' in data) || (data.screwSizes is list && data.screwSizes.size() <= 40 && (data.screwSizes.size() == 0 || data.screwSizes[0] is string))) &&
+             (!('nutBoltSizes' in data) || (data.nutBoltSizes is list && data.nutBoltSizes.size() <= 40 && (data.nutBoltSizes.size() == 0 || data.nutBoltSizes[0] is string))) &&
+             (!('seededDefaultMaterials' in data) || data.seededDefaultMaterials is bool) &&
+             data.updatedAtMillis is int;
+    }
+
+    match /users/{userId}/workshopMeta/{metaId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(metaId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(metaId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'customCategories', 'vendors', 'updatedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'customCategories', 'vendors', 'deletedVendorKeys',
+                         'screwSizes', 'nutBoltSizes',
+                         'seededDefaultMaterials', 'updatedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       isValidVendorCatalog(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(metaId) &&
+                       isValidVendorCatalog(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'customCategories', 'vendors', 'deletedVendorKeys',
+                         'screwSizes', 'nutBoltSizes',
+                         'seededDefaultMaterials', 'updatedAtMillis', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(metaId);
+    }
+
+    function isValidMaterialItem(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId.size() <= 128 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 150 &&
+             data.category is string && data.category.size() <= 64 &&
+             data.sizeVariant is string && data.sizeVariant.size() <= 64 &&
+             data.unitRate is number && data.unitRate >= 0 &&
+             (!('sizeRates' in data) || (data.sizeRates is map && data.sizeRates.size() <= 40)) &&
+             data.stockQty is number && data.stockQty >= 0 &&
+             data.lowStockThreshold is number && data.lowStockThreshold >= 0 &&
+             data.notes is string && data.notes.size() <= 300 &&
+             data.createdAtMillis is int &&
+             data.updatedAtMillis is int;
+    }
+
+    match /users/{userId}/materials/{materialId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(materialId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(materialId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'name', 'category', 'sizeVariant', 'unitRate',
+                         'stockQty', 'lowStockThreshold', 'notes',
+                         'createdAtMillis', 'updatedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'name', 'category', 'sizeVariant', 'unitRate',
+                         'sizeRates', 'stockQty', 'lowStockThreshold', 'notes',
+                         'createdAtMillis', 'updatedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       isValidMaterialItem(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(materialId) &&
+                       isValidMaterialItem(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().createdAtMillis == existing().createdAtMillis &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'name', 'category', 'sizeVariant', 'unitRate',
+                         'sizeRates', 'stockQty', 'lowStockThreshold', 'notes',
+                         'updatedAtMillis', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(materialId);
+    }
+
+    function isValidDeletedOrder(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId.size() <= 128 &&
+             data.orderId is string && data.orderId.size() >= 1 && data.orderId.size() <= 128 &&
+             data.deletedAtMillis is int;
+    }
+
+    match /users/{userId}/deletedOrders/{orderId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(orderId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(orderId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'orderId', 'deletedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'orderId', 'deletedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       isValidDeletedOrder(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(orderId) &&
+                       isValidDeletedOrder(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().orderId == existing().orderId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'deletedAtMillis', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(orderId);
+    }
+
+    function isValidDeletedMaterial(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId.size() <= 128 &&
+             data.materialId is string && data.materialId.size() >= 1 && data.materialId.size() <= 128 &&
+             data.deletedAtMillis is int;
+    }
+
+    match /users/{userId}/deletedMaterials/{materialId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(materialId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(materialId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'materialId', 'deletedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'materialId', 'deletedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       isValidDeletedMaterial(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(materialId) &&
+                       isValidDeletedMaterial(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().materialId == existing().materialId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'deletedAtMillis', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(materialId);
+    }
+  }
+}

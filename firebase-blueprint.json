@@ -1,0 +1,341 @@
+{
+  "entities": {
+    "RepairOrder": {
+      "title": "RepairOrder",
+      "description": "An auto body, denting and painting repair order for Repair Order.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID of the workshop owner."
+        },
+        "orderNo": {
+          "type": "string",
+          "description": "Human-readable order number such as RO-1, RO-2."
+        },
+        "date": {
+          "type": "string",
+          "description": "Order date string."
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Customer full name."
+        },
+        "phone": {
+          "type": "string",
+          "description": "Customer mobile number."
+        },
+        "address": {
+          "type": "string",
+          "description": "Customer address."
+        },
+        "vehicleRegNo": {
+          "type": "string",
+          "description": "Vehicle registration number."
+        },
+        "jobType": {
+          "type": "string",
+          "enum": ["Cash / Regular", "Insurance Claim"],
+          "description": "Job billing classification."
+        },
+        "policyType": {
+          "type": "string",
+          "enum": ["Cashless", "Normal"],
+          "description": "Insurance policy settlement type."
+        },
+        "insuranceCompany": {
+          "type": "string",
+          "description": "Insurance provider name."
+        },
+        "claimRefNo": {
+          "type": "string",
+          "description": "Insurance claim or reference number."
+        },
+        "policyNumber": {
+          "type": "string",
+          "description": "Insurance policy number."
+        },
+        "policyExpiryDate": {
+          "type": "string",
+          "description": "Insurance policy expiry date."
+        },
+        "surveyorName": {
+          "type": "string",
+          "description": "Assigned insurance surveyor name."
+        },
+        "surveyorPhone": {
+          "type": "string",
+          "description": "Assigned insurance surveyor 10-digit mobile number."
+        },
+        "surveyStage": {
+          "type": "string",
+          "enum": ["Intimated", "Survey Pending", "Work Approved", "Re-Inspection Done", "DO / Liability Issued"],
+          "description": "Current insurance survey stage."
+        },
+        "chassisNo": {
+          "type": "string",
+          "description": "Vehicle chassis number."
+        },
+        "engineNo": {
+          "type": "string",
+          "description": "Vehicle engine number."
+        },
+        "carModel": {
+          "type": "string",
+          "description": "Car make and model."
+        },
+        "colour": {
+          "type": "string",
+          "description": "Vehicle paint colour."
+        },
+        "kmsDriven": {
+          "type": "string",
+          "description": "Odometer reading in kilometres."
+        },
+        "entryDate": {
+          "type": "string",
+          "description": "Workshop entry date."
+        },
+        "exitDate": {
+          "type": "string",
+          "description": "Workshop delivery/exit date."
+        },
+        "workStatus": {
+          "type": "string",
+          "enum": ["Estimate Given", "Approved", "In Progress", "Ready", "Delivered"],
+          "description": "Current repair job status."
+        },
+        "followUpDate": {
+          "type": "string",
+          "description": "Scheduled next customer follow-up date."
+        },
+        "followUpStatus": {
+          "type": "string",
+          "enum": ["None", "Pending Call", "Estimate Sent", "Awaiting Approval", "Ready for Pickup", "Payment Follow-Up", "Completed"],
+          "description": "Current customer follow-up status."
+        },
+        "followUpNotes": {
+          "type": "string",
+          "description": "Customer call log and follow-up notes."
+        },
+        "lastContactedDate": {
+          "type": "string",
+          "description": "Date customer was last contacted."
+        },
+        "pinned": {
+          "type": "boolean",
+          "description": "Whether the order is manually pinned at the top of active orders."
+        },
+        "workLines": {
+          "type": "array",
+          "description": "Up to 30 primary work lines with optional taskStatus."
+        },
+        "additionalWorkLines": {
+          "type": "array",
+          "description": "Additional work requested after initial agreement."
+        },
+        "parts": {
+          "type": "array",
+          "description": "Parts list with supplier and status."
+        },
+        "materialUsages": {
+          "type": "array",
+          "description": "Workshop consumables/materials used on the job."
+        },
+        "includeMaterialsInReceipt": {
+          "type": "boolean",
+          "description": "Whether logged material usages are included in customer-facing receipt totals."
+        },
+        "isLumpSumDeal": {
+          "type": "boolean",
+          "description": "Whether this order uses a negotiated Lump-Sum / Package Deal total."
+        },
+        "lumpSumAmount": {
+          "type": "number",
+          "description": "Agreed negotiated package total in INR."
+        },
+        "lumpSumReceiptMode": {
+          "type": "string",
+          "enum": ["COMBINED_PACKAGE", "ITEMIZED_WITH_ADJUSTMENT"],
+          "description": "How the lump-sum deal is presented on receipts and PDFs."
+        },
+        "payments": {
+          "type": "array",
+          "description": "Advance and final payment records."
+        },
+        "createdAtMillis": {
+          "type": "integer",
+          "description": "Client creation epoch milliseconds for sorting."
+        },
+        "updatedAtMillis": {
+          "type": "integer",
+          "description": "Client update epoch milliseconds."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of document creation (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "orderNo",
+        "date",
+        "customerName",
+        "phone",
+        "address",
+        "vehicleRegNo",
+        "claimRefNo",
+        "chassisNo",
+        "carModel",
+        "colour",
+        "kmsDriven",
+        "entryDate",
+        "exitDate",
+        "workStatus",
+        "workLines",
+        "additionalWorkLines",
+        "parts",
+        "payments",
+        "createdAtMillis",
+        "updatedAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VendorCatalog": {
+      "title": "VendorCatalog",
+      "description": "Custom vendor categories and vendor profiles belonging to a workshop owner.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "customCategories": { "type": "array" },
+        "vendors": { "type": "array" },
+        "deletedVendorKeys": { "type": "array" },
+        "screwSizes": { "type": "array", "description": "Editable list of screw inch size presets." },
+        "nutBoltSizes": { "type": "array", "description": "Editable list of nut bolt & washer No. size presets." },
+        "seededDefaultMaterials": { "type": "boolean" },
+        "updatedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "customCategories",
+        "vendors",
+        "updatedAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MaterialItem": {
+      "title": "MaterialItem",
+      "description": "Workshop consumable/hardware inventory item with unit rate, variant size, stock quantity, and low-stock threshold.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "sizeVariant": { "type": "string" },
+        "unitRate": { "type": "number" },
+        "sizeRates": { "type": "object", "description": "Optional per-size/inch unit price map (e.g. 1 inch -> 2, 1.5 inch -> 3)." },
+        "stockQty": { "type": "number" },
+        "lowStockThreshold": { "type": "number" },
+        "notes": { "type": "string" },
+        "createdAtMillis": { "type": "integer" },
+        "updatedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "name",
+        "category",
+        "sizeVariant",
+        "unitRate",
+        "stockQty",
+        "lowStockThreshold",
+        "notes",
+        "createdAtMillis",
+        "updatedAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DeletedOrderTombstone": {
+      "title": "DeletedOrderTombstone",
+      "description": "Cross-device authoritative deletion tombstone so deleted repair orders never resurrect across offline/stale devices.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "orderId": { "type": "string" },
+        "deletedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "orderId",
+        "deletedAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DeletedMaterialTombstone": {
+      "title": "DeletedMaterialTombstone",
+      "description": "Cross-device authoritative deletion tombstone so deleted inventory materials never resurrect across offline/stale devices.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "materialId": { "type": "string" },
+        "deletedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "materialId",
+        "deletedAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/repairOrders/{orderId}": {
+      "schema": {
+        "$ref": "#/entities/RepairOrder"
+      },
+      "description": "Repair orders belonging to a specific authenticated user."
+    },
+    "/users/{userId}/workshopMeta/{metaId}": {
+      "schema": {
+        "$ref": "#/entities/VendorCatalog"
+      },
+      "description": "Custom vendor categories and saved vendors belonging to an authenticated user."
+    },
+    "/users/{userId}/materials/{materialId}": {
+      "schema": {
+        "$ref": "#/entities/MaterialItem"
+      },
+      "description": "Workshop inventory materials and consumables belonging to an authenticated user."
+    },
+    "/users/{userId}/deletedOrders/{orderId}": {
+      "schema": {
+        "$ref": "#/entities/DeletedOrderTombstone"
+      },
+      "description": "Cross-device deletion tombstones for permanently deleted repair orders."
+    },
+    "/users/{userId}/deletedMaterials/{materialId}": {
+      "schema": {
+        "$ref": "#/entities/DeletedMaterialTombstone"
+      },
+      "description": "Cross-device deletion tombstones for permanently deleted materials."
+    }
+  }
+}

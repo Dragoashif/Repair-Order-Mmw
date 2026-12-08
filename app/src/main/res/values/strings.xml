@@ -1,0 +1,23 @@
+<resources>
+    <string name="app_name">Repair Order</string>
+    <string name="workshop_name">Repair Order</string>
+    <string name="workshop_tagline">Auto Body, Denting &amp; Painting</string>
+    <string name="workshop_address">Girja Chowk, Purnea, Bihar 854301</string>
+    <string name="workshop_gstin">GSTIN 10ICAPM1557C1Z6</string>
+    <string name="workshop_mobile">8797980634</string>
+    <string name="workshop_email">mithumallikworkshop@gmail.com</string>
+    <string name="action_new_order">New Order</string>
+    <string name="action_back">Back</string>
+    <string name="action_save">Save</string>
+    <string name="action_print_a4">Print</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_confirm_delete">Confirm Delete?</string>
+    <string name="action_export_backup">Export Backup</string>
+    <string name="action_import_backup">Import Backup</string>
+    <string name="action_sign_in_google">Sign in with Google (Cloud Sync)</string>
+    <string name="action_use_offline">Continue Offline (This Device)</string>
+    <string name="action_sign_out">Sign Out</string>
+    <string name="search_orders_hint">Search name, reg. no., phone, RO#, model…</string>
+    <string name="empty_orders_title">No repair orders yet</string>
+    <string name="empty_orders_subtitle">Tap "New Order" to create your first job card, or import a JSON backup.</string>
+</resources>

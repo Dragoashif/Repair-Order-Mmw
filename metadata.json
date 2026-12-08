@@ -1,0 +1,6 @@
+{
+  "name": "Repair Order",
+  "description": "Repair Order workshop management with live job tracking, vendor spend tracking, 10-digit Indian phone support, A4 printing, and automatic cloud sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

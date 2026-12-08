@@ -1,0 +1,37 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Hex bolt head -->
+    <path
+        android:fillColor="#90A4AE"
+        android:pathData="M5,3L13,3L14.8,6L13,9L5,9L3.2,6Z" />
+    <path
+        android:fillColor="#CFD8DC"
+        android:pathData="M5.4,3.8L12.6,3.8L13.8,6L12.6,8.2L5.4,8.2L4.2,6Z" />
+    <!-- Bolt shaft -->
+    <path
+        android:fillColor="#B0BEC5"
+        android:pathData="M6.8,9L11.2,9L11.2,20.5L9,21.8L6.8,20.5Z" />
+    <!-- Bolt threads -->
+    <path
+        android:fillColor="#455A64"
+        android:pathData="M6.8,14.5L11.2,13.9L11.2,15.1L6.8,15.7Z" />
+    <path
+        android:fillColor="#455A64"
+        android:pathData="M6.8,17.1L11.2,16.5L11.2,17.7L6.8,18.3Z" />
+    <path
+        android:fillColor="#455A64"
+        android:pathData="M6.8,19.5L11.2,19.0L11.2,20.0L6.8,20.5Z" />
+    <!-- Flat washer ring -->
+    <path
+        android:fillColor="#FF6D00"
+        android:fillType="evenOdd"
+        android:pathData="M17.5,11.5a4.5,4.5 0,1 0,0 9a4.5,4.5 0,1 0,0 -9zM17.5,14.1a1.9,1.9 0,1 1,0 3.8a1.9,1.9 0,1 1,0 -3.8z" />
+    <!-- Hex nut overlay -->
+    <path
+        android:fillColor="#FFCA28"
+        android:fillType="evenOdd"
+        android:pathData="M15.2,3.5L19.8,3.5L22,7.2L19.8,10.9L15.2,10.9L13,7.2Z M17.5,5.5a1.7,1.7 0,1 0,0 3.4a1.7,1.7 0,1 0,0 -3.4z" />
+</vector>

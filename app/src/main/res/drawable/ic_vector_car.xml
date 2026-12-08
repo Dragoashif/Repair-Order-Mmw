@@ -1,0 +1,47 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp"
+    android:height="18dp"
+    android:viewportWidth="64"
+    android:viewportHeight="36">
+
+    <!-- Car body silhouette -->
+    <path
+        android:fillColor="#D32F2F"
+        android:pathData="M4,24 C4,21 5,19 7,17 L15,10 C18,7.5 23,6.5 30,6.5 L40,6.5 C45,6.5 49,8 53,11.5 L57,16 C60,17 61.5,19 61.5,22 L61.5,25.5 L54.5,25.5 C54.5,21 51,18 47,18 C43,18 39.5,21 39.5,25.5 L24.5,25.5 C24.5,21 21,18 17,18 C13,18 9.5,21 9.5,25.5 L4,25.5 Z" />
+
+    <!-- Cabin window cutout -->
+    <path
+        android:fillColor="#1C242F"
+        android:pathData="M17.5,15.5 L21.5,10.5 C23.5,9 26.5,8.5 30,8.5 L39,8.5 C42.5,8.5 45.5,9.5 48.5,12.5 L51.5,15.5 Z" />
+
+    <!-- B-pillar divider -->
+    <path
+        android:fillColor="#D32F2F"
+        android:pathData="M34.5,8.5 L36.5,8.5 L35.5,15.5 L33.5,15.5 Z" />
+
+    <!-- Accent beltline -->
+    <path
+        android:fillColor="#FF6D00"
+        android:pathData="M8,19.5 L56,19.2 L56,20.4 L8,20.7 Z" />
+
+    <!-- Headlight -->
+    <path
+        android:fillColor="#FFCA28"
+        android:pathData="M56,17.5 L60.5,18.2 L60,20.2 L55.5,19.5 Z" />
+
+    <!-- Rear tire & alloy rim -->
+    <path
+        android:fillColor="#181C22"
+        android:pathData="M17,20 A5.5,5.5 0 1,0 17,31 A5.5,5.5 0 1,0 17,20 Z" />
+    <path
+        android:fillColor="#ECEFF1"
+        android:pathData="M17,22.8 A2.7,2.7 0 1,0 17,28.2 A2.7,2.7 0 1,0 17,22.8 Z" />
+
+    <!-- Front tire & alloy rim -->
+    <path
+        android:fillColor="#181C22"
+        android:pathData="M47,20 A5.5,5.5 0 1,0 47,31 A5.5,5.5 0 1,0 47,20 Z" />
+    <path
+        android:fillColor="#ECEFF1"
+        android:pathData="M47,22.8 A2.7,2.7 0 1,0 47,28.2 A2.7,2.7 0 1,0 47,22.8 Z" />
+</vector>
