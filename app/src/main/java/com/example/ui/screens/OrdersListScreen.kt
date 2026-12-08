@@ -4,7 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -27,7 +27,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items as listItems
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -56,6 +55,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -82,6 +83,15 @@ private val Shape10 = RoundedCornerShape(10.dp)
 private val Shape9 = RoundedCornerShape(9.dp)
 private val Shape8 = RoundedCornerShape(8.dp)
 
+/**
+ * Main repair orders list screen.
+ *
+ * Scroll performance verification:
+ *   1. Install the release build (`./gradlew :app:installRelease` or sideload `app-release.apk`).
+ *   2. Scroll the orders list up and down across multiple flings.
+ *   3. Confirm low/zero jank in frame timings via:
+ *      `adb shell dumpsys gfxinfo com.aistudio.repairorders.mmwpnr framestats`
+ */
 @Composable
 fun OrdersListScreen(
     feedState: OrdersFeedUiState,
@@ -133,7 +143,8 @@ fun OrdersListScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(MaterialTheme.colorScheme.background)
+            .semantics { testTagsAsResourceId = true },
         contentAlignment = Alignment.TopCenter
     ) {
         Column(
@@ -202,7 +213,9 @@ fun OrdersListScreen(
                                 state = listState,
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
                                 contentPadding = PaddingValues(bottom = 14.dp),
-                                modifier = Modifier.fillMaxSize()
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .testTag("orders_list")
                             ) {
                                 item(key = "tracker", contentType = "header") {
                                     WorkshopLiveTrackerCard(
@@ -292,7 +305,9 @@ fun OrdersListScreen(
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 contentPadding = PaddingValues(bottom = 14.dp),
-                                modifier = Modifier.fillMaxSize()
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .testTag("orders_list")
                             ) {
                                 item(
                                     key = "tracker",
@@ -598,14 +613,18 @@ private fun OrdersFilterChipsRow(
     val chipUnselectedBorder = MaterialTheme.colorScheme.outlineVariant
     val chipUnselectedText = MaterialTheme.colorScheme.onSurfaceVariant
 
-    Row(
+    LazyRow(
         modifier = Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
+            .testTag("orders_filter_chips_row"),
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        OrderListFilter.chips.forEach { status ->
+        listItems(
+            items = OrderListFilter.chips,
+            key = { it },
+            contentType = { "filter_chip" }
+        ) { status ->
             val isSelected = selectedStatusFilter == status
             val onChipClick = remember(status, onSelectStatusFilter) {
                 { onSelectStatusFilter(status) }

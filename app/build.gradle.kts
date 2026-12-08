@@ -6,6 +6,7 @@ plugins {
   alias(libs.plugins.google.devtools.ksp)
   alias(libs.plugins.secrets)
   alias(libs.plugins.google.services)
+  alias(libs.plugins.androidx.baselineprofile)
 }
 
 android {
@@ -84,6 +85,16 @@ composeCompiler {
   stabilityConfigurationFiles.add(
     rootProject.layout.projectDirectory.file("app/compose_compiler_config.conf")
   )
+  reportsDestination = layout.buildDirectory.dir("compose_compiler")
+  metricsDestination = layout.buildDirectory.dir("compose_compiler")
+}
+
+baselineProfile {
+  // Release builds automatically bundle baseline-prof.txt generated via :baselineprofile
+  // (`./gradlew :app:generateReleaseBaselineProfile`). Keep automatic generation disabled
+  // during offline/CI builds without a connected device.
+  saveInSrc = true
+  automaticGenerationDuringBuild = false
 }
 
 // Configure the Secrets Gradle Plugin to use .env and .env.example files
@@ -118,6 +129,8 @@ dependencies {
   implementation(libs.androidx.lifecycle.runtime.compose)
   implementation(libs.androidx.lifecycle.runtime.ktx)
   implementation(libs.androidx.lifecycle.viewmodel.compose)
+  implementation(libs.androidx.profileinstaller)
+  baselineProfile(project(":baselineprofile"))
   // implementation(libs.androidx.navigation.compose)
   implementation(libs.androidx.room.ktx)
   implementation(libs.androidx.room.runtime)

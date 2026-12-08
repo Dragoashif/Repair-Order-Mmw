@@ -52,7 +52,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -309,7 +309,7 @@ fun OrderPrintPreviewScreen(
                                             unfocusedBorderColor = MaterialTheme.colorScheme.outline
                                         ),
                                         modifier = Modifier
-                                            .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                                             .fillMaxWidth()
                                             .testTag("print_order_selector")
                                     )
