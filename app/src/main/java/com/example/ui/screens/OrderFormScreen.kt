@@ -56,19 +56,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -77,6 +75,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.domain.calculator.OrderValidationResult
@@ -95,6 +94,7 @@ import com.example.model.VendorProfile
 import com.example.ui.components.PaymentStatusBadge
 import com.example.ui.components.StaticWorkshopAccentBrush
 import com.example.ui.components.copyToClipboardWithToast
+import com.example.ui.theme.Dimens
 import com.example.ui.theme.HeaderSlateBottom
 import com.example.ui.theme.HeaderSlateTop
 import com.example.ui.theme.WorkshopBlack
@@ -103,6 +103,15 @@ import com.example.ui.theme.WorkshopRed
 import com.example.ui.theme.WorkshopYellow
 import com.example.viewmodel.OrderDetailTab
 import kotlinx.coroutines.delay
+
+private val StickyHeaderBrush = Brush.horizontalGradient(listOf(HeaderSlateTop, HeaderSlateBottom))
+private val TotalYellowBrush = Brush.horizontalGradient(listOf(WorkshopYellow, Color(0xFFFFD54F)))
+private val SaveActiveBrush = Brush.horizontalGradient(listOf(WorkshopRed, WorkshopOrangeAccent))
+private val SaveBusyBrush = Brush.horizontalGradient(listOf(Color.Gray, Color.Gray))
+private val FormTabShape = RoundedCornerShape(9.dp)
+private val FormBadgeShape4 = RoundedCornerShape(4.dp)
+private val FormButtonShape8 = RoundedCornerShape(8.dp)
+private val FormButtonShape9 = RoundedCornerShape(9.dp)
 
 private fun OrderDetailTab.icon(): ImageVector = when (this) {
     OrderDetailTab.CUSTOMER -> Icons.Default.Person
@@ -241,18 +250,6 @@ fun OrderFormScreen(
     }
 
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val stickyHeaderBrush = remember {
-        Brush.horizontalGradient(listOf(HeaderSlateTop, HeaderSlateBottom))
-    }
-    val totalYellowBrush = remember {
-        Brush.horizontalGradient(listOf(WorkshopYellow, Color(0xFFFFD54F)))
-    }
-    val saveActiveBrush = remember {
-        Brush.horizontalGradient(listOf(WorkshopRed, WorkshopOrangeAccent))
-    }
-    val saveBusyBrush = remember {
-        Brush.horizontalGradient(listOf(Color.Gray, Color.Gray))
-    }
 
     val customerListState = rememberLazyListState()
     val workListState = rememberLazyListState()
@@ -282,18 +279,8 @@ fun OrderFormScreen(
     val configuration = LocalConfiguration.current
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
-    var containerWidthPx by remember { mutableIntStateOf(0) }
-    var containerHeightPx by remember { mutableIntStateOf(0) }
-    val maxWidthDp = if (containerWidthPx > 0) {
-        with(density) { containerWidthPx.toDp() }
-    } else {
-        configuration.screenWidthDp.dp
-    }
-    val maxHeightDp = if (containerHeightPx > 0) {
-        with(density) { containerHeightPx.toDp() }
-    } else {
-        configuration.screenHeightDp.dp
-    }
+    val maxWidthDp = configuration.screenWidthDp.dp
+    val maxHeightDp = configuration.screenHeightDp.dp
     val imeInsets = WindowInsets.ime
     val isImeOpen by remember(density, imeInsets, externalImeVisible) {
         derivedStateOf { externalImeVisible || imeInsets.getBottom(density) > 0 }
@@ -301,15 +288,10 @@ fun OrderFormScreen(
     val isWideContent = maxWidthDp >= 480.dp
     val isCompactWidth = maxWidthDp < 360.dp
     val compactImeChrome = isImeOpen && maxHeightDp < 720.dp
+    val formBottomPad = if (maxWidthDp >= 880.dp) 104.dp else 20.dp
 
     Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .onSizeChanged { size ->
-                if (containerWidthPx != size.width) containerWidthPx = size.width
-                if (containerHeightPx != size.height) containerHeightPx = size.height
-            }
+        modifier = modifier.fillMaxSize()
     ) {
             // Clean Top Navigation Header (Back + Tap-to-copy Order Summary + Duplicate + Delete)
             Column(
@@ -345,10 +327,9 @@ fun OrderFormScreen(
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(6.dp))
                             .clickable(enabled = draft.vehicleRegNo.isNotBlank() || draft.orderNo.isNotBlank()) {
                                 val copyTarget = draft.vehicleRegNo.ifBlank { draft.orderNo }
-                                val copyLabel = if (draft.vehicleRegNo.isNotBlank()) "Vehicle Reg" else "RO No"
+                                val copyLabel = if (draft.vehicleRegNo.isNotBlank()) "Vehicle Reg" else "Order No"
                                 copyToClipboardWithToast(
                                     context = context,
                                     haptic = haptic,
@@ -370,17 +351,22 @@ fun OrderFormScreen(
                                 fontSize = 13.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false)
                             )
                             if (hasUnsavedChanges) {
                                 Spacer(modifier = Modifier.width(5.dp))
                                 Text(
                                     text = "UNSAVED",
-                                    fontSize = 8.sp,
+                                    fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = WorkshopOrangeAccent,
                                     modifier = Modifier
-                                        .background(WorkshopOrangeAccent.copy(alpha = 0.2f), RoundedCornerShape(4.dp))
+                                        .background(
+                                            WorkshopOrangeAccent.copy(alpha = 0.2f).compositeOver(MaterialTheme.colorScheme.surface),
+                                            FormBadgeShape4
+                                        )
                                         .padding(horizontal = 4.dp, vertical = 1.dp)
                                 )
                             }
@@ -389,7 +375,9 @@ fun OrderFormScreen(
                             Text(
                                 text = draft.customerName.ifBlank { "Customer details pending" },
                                 fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -444,7 +432,6 @@ fun OrderFormScreen(
                 // Adaptive Segmented 4-Tab Bar: Customer | Work | Parts | Payments
                 val horizontalTabLayout = isWideContent || compactImeChrome
                 val compactLabelFont = if (isCompactWidth) 10.sp else 10.5.sp
-                val tabShape = remember { RoundedCornerShape(9.dp) }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -459,19 +446,24 @@ fun OrderFormScreen(
                             OrderDetailTab.PARTS -> activePartsCount.takeIf { it > 0 }
                             OrderDetailTab.PAYMENTS -> activePaymentsCount.takeIf { it > 0 }
                         }
-                        val tabBg = if (isSelected) WorkshopYellow else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                        val tabBg = if (isSelected) {
+                            WorkshopYellow
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant
+                                .copy(alpha = 0.6f)
+                                .compositeOver(MaterialTheme.colorScheme.surface)
+                        }
                         val tabFg = if (isSelected) WorkshopBlack else MaterialTheme.colorScheme.onSurfaceVariant
 
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = if (compactImeChrome) 32.dp else 42.dp)
-                                .clip(tabShape)
-                                .background(tabBg)
+                                .background(tabBg, FormTabShape)
                                 .border(
                                     1.dp,
                                     if (isSelected) WorkshopOrangeAccent else MaterialTheme.colorScheme.outlineVariant,
-                                    tabShape
+                                    FormTabShape
                                 )
                                 .clickable {
                                     activeTab = tab
@@ -498,7 +490,10 @@ fun OrderFormScreen(
                                         text = if (countBadge != null) "${tab.label} ($countBadge)" else tab.label,
                                         fontSize = 12.sp,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                        color = tabFg
+                                        color = tabFg,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             } else {
@@ -524,15 +519,15 @@ fun OrderFormScreen(
                                             Box(
                                                 modifier = Modifier
                                                     .background(
-                                                        if (isSelected) WorkshopBlack.copy(alpha = 0.14f)
-                                                        else WorkshopOrangeAccent.copy(alpha = 0.18f),
-                                                        RoundedCornerShape(4.dp)
+                                                        if (isSelected) WorkshopBlack.copy(alpha = 0.14f).compositeOver(tabBg)
+                                                        else WorkshopOrangeAccent.copy(alpha = 0.18f).compositeOver(tabBg),
+                                                        FormBadgeShape4
                                                     )
                                                     .padding(horizontal = 4.dp, vertical = 0.5.dp)
                                             ) {
                                                 Text(
                                                     text = countBadge.toString(),
-                                                    fontSize = 9.sp,
+                                                    fontSize = 10.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     color = if (isSelected) WorkshopBlack else WorkshopOrangeAccent
                                                 )
@@ -544,7 +539,10 @@ fun OrderFormScreen(
                                         text = tab.label,
                                         fontSize = compactLabelFont,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                        color = tabFg
+                                        color = tabFg,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
@@ -566,7 +564,12 @@ fun OrderFormScreen(
                     OrderDetailTab.CUSTOMER -> {
                             LazyColumn(
                                 state = customerListState,
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                contentPadding = PaddingValues(
+                                    start = Dimens.ScreenHorizontalPadding,
+                                    end = Dimens.ScreenHorizontalPadding,
+                                    top = 8.dp,
+                                    bottom = formBottomPad
+                                ),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -617,7 +620,12 @@ fun OrderFormScreen(
                     OrderDetailTab.WORK -> {
                         LazyColumn(
                             state = workListState,
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            contentPadding = PaddingValues(
+                                start = Dimens.ScreenHorizontalPadding,
+                                end = Dimens.ScreenHorizontalPadding,
+                                top = 8.dp,
+                                bottom = formBottomPad
+                            ),
                             verticalArrangement = Arrangement.spacedBy(7.dp),
                             modifier = Modifier
                                 .fillMaxSize()
@@ -674,7 +682,12 @@ fun OrderFormScreen(
                     OrderDetailTab.PARTS -> {
                         LazyColumn(
                             state = partsListState,
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            contentPadding = PaddingValues(
+                                start = Dimens.ScreenHorizontalPadding,
+                                end = Dimens.ScreenHorizontalPadding,
+                                top = 8.dp,
+                                bottom = formBottomPad
+                            ),
                             verticalArrangement = Arrangement.spacedBy(7.dp),
                             modifier = Modifier
                                 .fillMaxSize()
@@ -738,7 +751,12 @@ fun OrderFormScreen(
                     OrderDetailTab.PAYMENTS -> {
                         LazyColumn(
                             state = paymentsListState,
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            contentPadding = PaddingValues(
+                                start = Dimens.ScreenHorizontalPadding,
+                                end = Dimens.ScreenHorizontalPadding,
+                                top = 8.dp,
+                                bottom = formBottomPad
+                            ),
                             verticalArrangement = Arrangement.spacedBy(7.dp),
                             modifier = Modifier
                                 .fillMaxSize()
@@ -850,7 +868,7 @@ fun OrderFormScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(stickyHeaderBrush)
+                .background(StickyHeaderBrush)
                 .let { if (isImeOpen) it else it.navigationBarsPadding() }
         ) {
             Box(
@@ -870,7 +888,7 @@ fun OrderFormScreen(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .background(totalYellowBrush, RoundedCornerShape(7.dp))
+                                .background(TotalYellowBrush, RoundedCornerShape(7.dp))
                                 .padding(horizontal = 8.dp, vertical = 5.dp)
                         ) {
                             Text(
@@ -889,8 +907,10 @@ fun OrderFormScreen(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .heightIn(min = 34.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(brush = if (!isBusy) saveActiveBrush else saveBusyBrush)
+                                .background(
+                                    brush = if (!isBusy) SaveActiveBrush else SaveBusyBrush,
+                                    shape = FormButtonShape8
+                                )
                                 .clickable(enabled = !isBusy) { triggerSave(closeAfterSave = false) }
                                 .padding(horizontal = 12.dp, vertical = 6.dp)
                                 .testTag("save_button")
@@ -921,7 +941,7 @@ fun OrderFormScreen(
                                 keyboardController?.hide()
                             },
                             shape = RoundedCornerShape(8.dp),
-                            border = BorderStroke(1.dp, WorkshopYellow.copy(alpha = 0.7f)),
+                            border = BorderStroke(1.dp, WorkshopYellow.copy(alpha = 0.7f).compositeOver(HeaderSlateBottom)),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                             modifier = Modifier
                                 .heightIn(min = 34.dp)
@@ -953,14 +973,14 @@ fun OrderFormScreen(
                         Box(
                             modifier = Modifier
                                 .background(
-                                    totalYellowBrush,
+                                    TotalYellowBrush,
                                     RoundedCornerShape(7.dp)
                                 )
                         ) {
                             Column(modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)) {
                                 Text(
                                     text = if (draft.isLumpSumDeal) "PACKAGE TOTAL" else "TOTAL AMOUNT",
-                                    fontSize = 8.5.sp,
+                                    fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = WorkshopBlack
                                 )
@@ -973,9 +993,9 @@ fun OrderFormScreen(
                                 if (totals.materialsCost > 0.004 && !draft.includeMaterialsInReceipt) {
                                     Text(
                                         text = "+${formatInr(totals.materialsCost)} mat internal",
-                                        fontSize = 8.5.sp,
+                                        fontSize = 10.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = WorkshopBlack.copy(alpha = 0.78f)
+                                        color = WorkshopBlack.copy(alpha = 0.78f).compositeOver(WorkshopYellow)
                                     )
                                 }
                             }
@@ -984,7 +1004,7 @@ fun OrderFormScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "BALANCE DUE",
-                                fontSize = 8.5.sp,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color(0xFFC4CAD8)
                             )
@@ -1013,9 +1033,9 @@ fun OrderFormScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = 44.dp)
-                                .clip(RoundedCornerShape(9.dp))
                                 .background(
-                                    brush = if (!isBusy) saveActiveBrush else saveBusyBrush
+                                    brush = if (!isBusy) SaveActiveBrush else SaveBusyBrush,
+                                    shape = FormButtonShape9
                                 )
                                 .clickable(enabled = !isBusy) { triggerSave(closeAfterSave = false) }
                                 .padding(horizontal = 10.dp, vertical = 8.dp)

@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -78,7 +79,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -88,6 +88,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -96,6 +97,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -173,8 +175,11 @@ private val FormCardRadius10 = RoundedCornerShape(10.dp)
 private val FormRadius9 = RoundedCornerShape(9.dp)
 private val FormRadius8 = RoundedCornerShape(8.dp)
 private val FormRadius7 = RoundedCornerShape(7.dp)
+private val FormRadius6 = RoundedCornerShape(6.dp)
+private val FormRadius5 = RoundedCornerShape(5.dp)
 private val FormRadius4 = RoundedCornerShape(4.dp)
 private val VerticalSectionAccentBrush = Brush.verticalGradient(listOf(WorkshopRed, WorkshopYellow))
+private val TotalBannerYellowBrush = Brush.horizontalGradient(listOf(WorkshopYellow, Color(0xFFFFD54F)))
 
 @Composable
 private fun FormQuickChip(
@@ -183,12 +188,14 @@ private fun FormQuickChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val chipBg = MaterialTheme.colorScheme.surfaceVariant
+        .copy(alpha = 0.55f)
+        .compositeOver(MaterialTheme.colorScheme.surface)
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .heightIn(min = 30.dp)
-            .clip(FormRadius8)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f), FormRadius8)
+            .background(chipBg, FormRadius8)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormRadius8)
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 4.dp)
@@ -302,7 +309,13 @@ fun LazyListScope.customerAndVehicleItems(
             JobType.entries.forEach { type ->
                 val selected = JobType.fromLabel(order.jobType) == type
                 val accentBg = if (type == JobType.INSURANCE) Color(0xFF1565C0) else WorkshopBlack
-                val pillBg = if (selected) accentBg else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                val pillBg = if (selected) {
+                    accentBg
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant
+                        .copy(alpha = 0.55f)
+                        .compositeOver(MaterialTheme.colorScheme.surface)
+                }
                 val borderColor = if (selected) {
                     if (type == JobType.INSURANCE) Color(0xFF42A5F5) else WorkshopYellow
                 } else {
@@ -312,8 +325,7 @@ fun LazyListScope.customerAndVehicleItems(
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 38.dp)
-                        .clip(FormRadius9)
-                        .background(pillBg)
+                        .background(pillBg, FormRadius9)
                         .border(if (selected) 1.5.dp else 1.dp, borderColor, FormRadius9)
                         .clickable {
                             if (!selected) {
@@ -561,11 +573,13 @@ fun LazyListScope.customerAndVehicleItems(
                 exit = shrinkVertically(tween(120)) + fadeOut(tween(120))
             ) {
                 val m = vehicleMatch ?: return@AnimatedVisibility
+                val matchBg = if (isDark) Color(0xFF19304A) else Color(0xFFE3F2FD)
+                val matchBorder = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f).compositeOver(matchBg)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(if (isDark) Color(0xFF19304A) else Color(0xFFE3F2FD), FormRadius9)
-                        .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f), FormRadius9)
+                        .background(matchBg, FormRadius9)
+                        .border(1.dp, matchBorder, FormRadius9)
                         .padding(horizontal = 9.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -714,10 +728,14 @@ fun LazyListScope.insuranceAndSurveyorItems(
             title = "Insurance Claim & Policy",
             subtitle = "Policy type, insurer & policy number",
             headerAction = {
+                val insBg = Color(0xFF1565C0)
+                    .copy(alpha = if (isDark) 0.35f else 0.12f)
+                    .compositeOver(MaterialTheme.colorScheme.surface)
+                val insBorder = Color(0xFF1565C0).copy(alpha = 0.45f).compositeOver(insBg)
                 Box(
                     modifier = Modifier
-                        .background(Color(0xFF1565C0).copy(alpha = if (isDark) 0.35f else 0.12f), FormRadius7)
-                        .border(1.dp, Color(0xFF1565C0).copy(alpha = 0.45f), FormRadius7)
+                        .background(insBg, FormRadius7)
+                        .border(1.dp, insBorder, FormRadius7)
                         .padding(horizontal = 7.dp, vertical = 2.dp)
                 ) {
                     Text(
@@ -749,15 +767,18 @@ fun LazyListScope.insuranceAndSurveyorItems(
             ) {
                 PolicyType.entries.forEach { type ->
                     val selected = activePolicyType == type
+                    val policyBg = if (selected) {
+                        Color(0xFF1565C0)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant
+                            .copy(alpha = 0.5f)
+                            .compositeOver(MaterialTheme.colorScheme.surface)
+                    }
                     Row(
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 36.dp)
-                            .clip(FormRadius8)
-                            .background(
-                                if (selected) Color(0xFF1565C0)
-                                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                            )
+                            .background(policyBg, FormRadius8)
                             .border(
                                 1.dp,
                                 if (selected) Color(0xFF42A5F5) else MaterialTheme.colorScheme.outlineVariant,
@@ -971,14 +992,18 @@ fun LazyListScope.insuranceAndSurveyorItems(
                         SurveyStage.REINSPECTION_DONE -> Color(0xFF6A1B9A)
                         SurveyStage.DO_ISSUED -> Color(0xFF00695C)
                     }
+                    val stageBg = if (selected) {
+                        stageColor
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant
+                            .copy(alpha = 0.45f)
+                            .compositeOver(MaterialTheme.colorScheme.surface)
+                    }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .heightIn(min = 34.dp)
-                            .clip(FormRadius8)
-                            .background(
-                                if (selected) stageColor else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                            )
+                            .background(stageBg, FormRadius8)
                             .border(
                                 1.dp,
                                 if (selected) stageColor else MaterialTheme.colorScheme.outlineVariant,
@@ -1265,10 +1290,13 @@ private fun SectionTaskProgressBanner(summary: TaskProgressSummary) {
     }
     val progress = summary.progressFraction.coerceIn(0f, 1f)
 
+    val bannerBg = MaterialTheme.colorScheme.surfaceVariant
+        .copy(alpha = 0.5f)
+        .compositeOver(MaterialTheme.colorScheme.surface)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f), FormCardRadius10)
+            .background(bannerBg, FormCardRadius10)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
             .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -1345,25 +1373,31 @@ private fun VirtualSectionHeaderBanner(
                         .background(VerticalSectionAccentBrush, FormRadius4)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = title,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                     if (!subtitle.isNullOrBlank()) {
                         Text(
                             text = subtitle,
                             fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
             }
             if (headerAction != null) {
                 Spacer(modifier = Modifier.width(6.dp))
-                headerAction()
+                Box(modifier = Modifier.wrapContentWidth()) {
+                    headerAction()
+                }
             }
         }
         if (summary != null && summary.total > 0) {
@@ -1554,33 +1588,65 @@ private fun WorkLineCardItem(
             }
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            WorkshopTextField(
-                value = line.description,
-                onValueChange = { desc -> onUpdateLine(line.copy(description = desc)) },
-                label = "Work / Panel / Part",
-                capitalization = KeyboardCapitalization.Sentences,
-                singleLine = true,
-                maxLines = 2,
-                showClearButton = true,
-                testTag = "work_desc_$index",
-                modifier = Modifier
-                    .weight(1.3f)
-                    .focusRequester(focusRequester)
-            )
-            RupeeAmountField(
-                lineKey = line.id,
-                amount = line.amount,
-                label = "Amount",
-                onAmountChange = { amt -> onUpdateLine(line.copy(amount = amt)) },
-                showClearButton = false,
-                testTag = "work_amount_$index",
-                modifier = Modifier.weight(1.0f)
-            )
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            if (maxWidth < 400.dp) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    WorkshopTextField(
+                        value = line.description,
+                        onValueChange = { desc -> onUpdateLine(line.copy(description = desc)) },
+                        label = "Work / Panel / Part",
+                        capitalization = KeyboardCapitalization.Sentences,
+                        singleLine = true,
+                        maxLines = 2,
+                        showClearButton = true,
+                        testTag = "work_desc_$index",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focusRequester)
+                    )
+                    RupeeAmountField(
+                        lineKey = line.id,
+                        amount = line.amount,
+                        label = "Amount",
+                        onAmountChange = { amt -> onUpdateLine(line.copy(amount = amt)) },
+                        showClearButton = false,
+                        testTag = "work_amount_$index",
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    WorkshopTextField(
+                        value = line.description,
+                        onValueChange = { desc -> onUpdateLine(line.copy(description = desc)) },
+                        label = "Work / Panel / Part",
+                        capitalization = KeyboardCapitalization.Sentences,
+                        singleLine = true,
+                        maxLines = 2,
+                        showClearButton = true,
+                        testTag = "work_desc_$index",
+                        modifier = Modifier
+                            .weight(1.3f)
+                            .focusRequester(focusRequester)
+                    )
+                    RupeeAmountField(
+                        lineKey = line.id,
+                        amount = line.amount,
+                        label = "Amount",
+                        onAmountChange = { amt -> onUpdateLine(line.copy(amount = amt)) },
+                        showClearButton = false,
+                        testTag = "work_amount_$index",
+                        modifier = Modifier.weight(1.0f)
+                    )
+                }
+            }
         }
 
         TaskProgressPillSwitcher(
@@ -1628,15 +1694,19 @@ private fun WorkTypeSelectorPill(
     val (typeIcon, typeColor) = workTypeIconAndColor(currentType)
     val displayLabel = if (currentType == WorkType.NONE) "General / Other" else currentType.label
 
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val pillBg = typeColor.copy(alpha = 0.11f).compositeOver(surfaceColor)
+    val pillBorder = typeColor.copy(alpha = 0.35f).compositeOver(pillBg)
+    val iconBg = typeColor.copy(alpha = 0.16f).compositeOver(pillBg)
+
     Box(modifier = modifier) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 34.dp)
-                .clip(FormRadius8)
-                .background(typeColor.copy(alpha = 0.11f))
-                .border(1.dp, typeColor.copy(alpha = 0.35f), FormRadius8)
+                .background(pillBg, FormRadius8)
+                .border(1.dp, pillBorder, FormRadius8)
                 .clickable { expanded = true }
                 .padding(horizontal = 8.dp, vertical = 5.dp)
         ) {
@@ -1644,7 +1714,7 @@ private fun WorkTypeSelectorPill(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(20.dp)
-                    .background(typeColor.copy(alpha = 0.16f), RoundedCornerShape(5.dp))
+                    .background(iconBg, FormRadius5)
             ) {
                 Icon(
                     imageVector = typeIcon,
@@ -1679,13 +1749,14 @@ private fun WorkTypeSelectorPill(
                     val (optIcon, optColor) = workTypeIconAndColor(optionType)
                     val isSelected = selectedType.equals(option, ignoreCase = true)
                     val optLabel = if (option.isBlank()) "General / Other" else option
+                    val optBg = optColor.copy(alpha = 0.14f).compositeOver(surfaceColor)
                     DropdownMenuItem(
                         leadingIcon = {
                             Box(
                                 contentAlignment = Alignment.Center,
                                 modifier = Modifier
                                     .size(24.dp)
-                                    .background(optColor.copy(alpha = 0.14f), RoundedCornerShape(6.dp))
+                                    .background(optBg, FormRadius6)
                             ) {
                                 Icon(
                                     imageVector = optIcon,
@@ -2098,10 +2169,13 @@ fun LazyListScope.partsSectionItems(
 
     if (customerParts.isNotEmpty()) {
         item(key = "parts_customer_subheading", contentType = "subheading") {
+            val custPartBg = MaterialTheme.colorScheme.tertiaryContainer
+                .copy(alpha = 0.6f)
+                .compositeOver(MaterialTheme.colorScheme.background)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.6f), FormRadius7)
+                    .background(custPartBg, FormRadius7)
                     .border(1.dp, WorkshopYellow, FormRadius7)
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
@@ -2337,7 +2411,10 @@ private fun PartEditorCard(
             )
         }
 
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+        val partDividerColor = MaterialTheme.colorScheme.outlineVariant
+            .copy(alpha = 0.6f)
+            .compositeOver(MaterialTheme.colorScheme.surface)
+        HorizontalDivider(color = partDividerColor)
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -2494,10 +2571,11 @@ private fun SearchableVendorDropdownField(
                     modifier = Modifier.weight(1f)
                 ) {
                     if (value.isEmpty()) {
+                        val hintColor = colors.onSurfaceVariant.copy(alpha = 0.72f).compositeOver(colors.surface)
                         Text(
                             text = "Type shop name or choose…",
                             fontSize = 13.5.sp,
-                            color = colors.onSurfaceVariant.copy(alpha = 0.72f)
+                            color = hintColor
                         )
                     }
                     BasicTextField(
@@ -2524,7 +2602,6 @@ private fun SearchableVendorDropdownField(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .size(26.dp)
-                            .clip(CircleShape)
                             .clickable {
                                 onValueChange("")
                                 expanded = true
@@ -2542,7 +2619,6 @@ private fun SearchableVendorDropdownField(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .size(28.dp)
-                        .clip(CircleShape)
                         .clickable { expanded = !expanded }
                 ) {
                     Icon(
@@ -2673,10 +2749,13 @@ fun LazyListScope.advancePaymentsItems(
             )
 
             if (totals.balanceDue > 0.004) {
+                val dueBannerBg = WorkshopYellow
+                    .copy(alpha = if (isDark) 0.14f else 0.25f)
+                    .compositeOver(MaterialTheme.colorScheme.background)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(WorkshopYellow.copy(alpha = if (isDark) 0.14f else 0.25f), FormRadius9)
+                        .background(dueBannerBg, FormRadius9)
                         .border(1.dp, WorkshopYellow, FormRadius9)
                         .padding(horizontal = 9.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -2764,10 +2843,11 @@ fun LazyListScope.advancePaymentsItems(
                 }
             } else if (totals.totalAmount > 0.004 || totals.totalReceived > 0.004) {
                 val greenTint = if (isDark) StatusGreenDark else StatusGreenLight
+                val greenBg = greenTint.copy(alpha = 0.14f).compositeOver(MaterialTheme.colorScheme.background)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(greenTint.copy(alpha = 0.14f), FormRadius9)
+                        .background(greenBg, FormRadius9)
                         .border(1.dp, greenTint, FormRadius9)
                         .padding(horizontal = 9.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -2941,7 +3021,7 @@ private fun PaymentLineCardItem(
                 if (pay.timestamp.isNotBlank()) {
                     Text(
                         text = pay.timestamp,
-                        fontSize = 9.5.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
@@ -3076,16 +3156,18 @@ fun DualCostSummaryCard(
         },
         isDark = isDark,
         headerAction = {
+            val badgeBg = if (includeMaterialsInReceipt) {
+                (if (isDark) StatusGreenDark else StatusGreenLight)
+                    .copy(alpha = 0.16f)
+                    .compositeOver(MaterialTheme.colorScheme.surface)
+            } else {
+                WorkshopYellow
+                    .copy(alpha = if (isDark) 0.18f else 0.35f)
+                    .compositeOver(MaterialTheme.colorScheme.surface)
+            }
             Box(
                 modifier = Modifier
-                    .background(
-                        if (includeMaterialsInReceipt) {
-                            (if (isDark) StatusGreenDark else StatusGreenLight).copy(alpha = 0.16f)
-                        } else {
-                            WorkshopYellow.copy(alpha = if (isDark) 0.18f else 0.35f)
-                        },
-                        FormRadius7
-                    )
+                    .background(badgeBg, FormRadius7)
                     .padding(horizontal = 7.dp, vertical = 3.dp)
             ) {
                 Text(
@@ -3101,6 +3183,12 @@ fun DualCostSummaryCard(
             }
         }
     ) {
+        val cardTileBg = MaterialTheme.colorScheme.surfaceVariant
+            .copy(alpha = 0.5f)
+            .compositeOver(MaterialTheme.colorScheme.surface)
+        val totalMatBannerBg = WorkshopYellow
+            .copy(alpha = if (isDark) 0.16f else 0.35f)
+            .compositeOver(MaterialTheme.colorScheme.surface)
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -3109,7 +3197,7 @@ fun DualCostSummaryCard(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f), FormRadius9)
+                        .background(cardTileBg, FormRadius9)
                         .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormRadius9)
                         .padding(horizontal = 9.dp, vertical = 7.dp)
                 ) {
@@ -3140,7 +3228,7 @@ fun DualCostSummaryCard(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f), FormRadius9)
+                        .background(cardTileBg, FormRadius9)
                         .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormRadius9)
                         .padding(horizontal = 9.dp, vertical = 7.dp)
                 ) {
@@ -3169,7 +3257,7 @@ fun DualCostSummaryCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(WorkshopYellow.copy(alpha = if (isDark) 0.16f else 0.35f), FormRadius9)
+                    .background(totalMatBannerBg, FormRadius9)
                     .border(1.dp, WorkshopYellow, FormRadius9)
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -3202,7 +3290,6 @@ fun DualCostSummaryCard(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
                         .clickable { onToggleIncludeInReceipt(!includeMaterialsInReceipt) }
                         .padding(horizontal = 4.dp, vertical = 2.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -3270,11 +3357,12 @@ fun LazyListScope.orderMaterialsSectionItems(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        val mgrBorder = WorkshopYellow.copy(alpha = 0.6f).compositeOver(MaterialTheme.colorScheme.surface)
                         OutlinedButton(
                             onClick = { showManagerDialog = true },
                             shape = FormRadius7,
                             contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp),
-                            border = BorderStroke(1.dp, WorkshopYellow.copy(alpha = 0.6f)),
+                            border = BorderStroke(1.dp, mgrBorder),
                             modifier = Modifier
                                 .heightIn(min = 28.dp)
                                 .testTag("order_materials_manage_button")
@@ -3345,8 +3433,7 @@ fun LazyListScope.orderMaterialsSectionItems(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(FormCardRadius10)
-                    .background(MaterialTheme.colorScheme.surface)
+                    .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
                     .border(
                         1.dp,
                         if (includeMaterialsInReceipt) WorkshopRed else MaterialTheme.colorScheme.outlineVariant,
@@ -3637,11 +3724,13 @@ private fun OrderMaterialPickerFooter(
                                 } else {
                                     mat.sizeRates.entries.filter { (sz, _) -> isSizeAllowedForKind(sz, matKind) }
                                 }
+                                val matItemBg = MaterialTheme.colorScheme.surfaceVariant
+                                    .copy(alpha = 0.45f)
+                                    .compositeOver(MaterialTheme.colorScheme.surface)
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(FormRadius9)
-                                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                                        .background(matItemBg, FormRadius9)
                                         .border(
                                             1.dp,
                                             if (mat.isLowStock) WorkshopOrangeAccent else MaterialTheme.colorScheme.outlineVariant,
@@ -3714,12 +3803,14 @@ private fun OrderMaterialPickerFooter(
                                             horizontalArrangement = Arrangement.spacedBy(5.dp),
                                             verticalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
+                                            val sizePillBg = WorkshopYellow
+                                                .copy(alpha = 0.35f)
+                                                .compositeOver(MaterialTheme.colorScheme.surface)
                                             visibleSizeRates.forEach { (sz, rt) ->
                                                 Box(
                                                     modifier = Modifier
-                                                        .clip(RoundedCornerShape(6.dp))
-                                                        .background(WorkshopYellow.copy(alpha = 0.35f))
-                                                        .border(1.dp, WorkshopOrangeAccent, RoundedCornerShape(6.dp))
+                                                        .background(sizePillBg, FormRadius6)
+                                                        .border(1.dp, WorkshopOrangeAccent, FormRadius6)
                                                         .clickable {
                                                             onAddFromCatalog(mat, sz)
                                                             showCatalogDialog = false
@@ -3804,11 +3895,13 @@ private fun OrderMaterialUsageCard(
                     color = MaterialTheme.colorScheme.primary
                 )
                 Box {
+                    val catPillBg = MaterialTheme.colorScheme.surfaceVariant
+                        .copy(alpha = 0.7f)
+                        .compositeOver(MaterialTheme.colorScheme.surface)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
+                            .background(catPillBg, FormRadius6)
                             .clickable { catMenuExpanded = true }
                             .padding(horizontal = 6.dp, vertical = 2.dp)
                     ) {
@@ -3854,13 +3947,14 @@ private fun OrderMaterialUsageCard(
                     }
                 }
                 if (usage.isOverridden) {
+                    val customBg = WorkshopYellow.copy(alpha = 0.3f).compositeOver(MaterialTheme.colorScheme.surface)
                     Text(
                         text = "Custom ₹",
-                        fontSize = 9.5.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (isDark) WorkshopYellow else WorkshopBlack,
                         modifier = Modifier
-                            .background(WorkshopYellow.copy(alpha = 0.3f), FormRadius4)
+                            .background(customBg, FormRadius4)
                             .padding(horizontal = 5.dp, vertical = 1.dp)
                     )
                 }
@@ -3960,6 +4054,9 @@ private fun OrderMaterialUsageCard(
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
+                    val unselectedChipBg = MaterialTheme.colorScheme.surfaceVariant
+                        .copy(alpha = 0.5f)
+                        .compositeOver(MaterialTheme.colorScheme.surface)
                     sizeEntries.forEach { (sz, szRate) ->
                         val isSelected = usage.sizeVariant.trim().equals(sz.trim(), ignoreCase = true)
                         val chipLabel = if (szRate != null) "$sz • ${formatInr(szRate)}" else sz
@@ -3967,9 +4064,9 @@ private fun OrderMaterialUsageCard(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .heightIn(min = 28.dp)
-                                .clip(FormRadius7)
                                 .background(
-                                    if (isSelected) WorkshopYellow else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                    if (isSelected) WorkshopYellow else unselectedChipBg,
+                                    FormRadius7
                                 )
                                 .border(
                                     1.dp,
@@ -4002,7 +4099,6 @@ private fun OrderMaterialUsageCard(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .heightIn(min = 28.dp)
-                                .clip(FormRadius7)
                                 .border(1.dp, MaterialTheme.colorScheme.outline, FormRadius7)
                                 .clickable {
                                     manageDialogInitialTab = if (sizeKind == MaterialSizeKind.SCREW_INCHES) 1 else 2
@@ -4181,15 +4277,18 @@ fun LumpSumPackageDealCard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 if (isLumpSumDeal) {
+                    val pkgBadgeBg = WorkshopYellow
+                        .copy(alpha = if (isDark) 0.22f else 0.45f)
+                        .compositeOver(MaterialTheme.colorScheme.surface)
                     Box(
                         modifier = Modifier
-                            .background(WorkshopYellow.copy(alpha = if (isDark) 0.22f else 0.45f), FormRadius7)
+                            .background(pkgBadgeBg, FormRadius7)
                             .border(1.dp, WorkshopOrangeAccent, FormRadius7)
                             .padding(horizontal = 7.dp, vertical = 2.dp)
                     ) {
                         Text(
                             text = "PACKAGE",
-                            fontSize = 9.5.sp,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (isDark) WorkshopYellow else WorkshopBlack
                         )
@@ -4239,17 +4338,16 @@ fun LumpSumPackageDealCard(
                         LumpSumReceiptMode.entries.forEach { mode ->
                             val isSelected = activeMode == mode
                             val borderColor = if (isSelected) WorkshopOrangeAccent else MaterialTheme.colorScheme.outlineVariant
-                            val bgColor = if (isSelected) {
+                            val bgColor = (if (isSelected) {
                                 WorkshopYellow.copy(alpha = if (isDark) 0.16f else 0.28f)
                             } else {
                                 MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                            }
+                            }).compositeOver(MaterialTheme.colorScheme.surface)
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = 52.dp)
-                                    .clip(FormRadius9)
-                                    .background(bgColor)
+                                    .background(bgColor, FormRadius9)
                                     .border(if (isSelected) 1.5.dp else 1.dp, borderColor, FormRadius9)
                                     .clickable {
                                         if (!isSelected) {
@@ -4291,7 +4389,7 @@ fun LumpSumPackageDealCard(
                                 }
                                 Text(
                                     text = mode.description,
-                                    fontSize = 9.5.sp,
+                                    fontSize = 10.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -4309,11 +4407,15 @@ fun LumpSumPackageDealCard(
                     else -> MaterialTheme.colorScheme.onSurfaceVariant
                 }
                 val formattedAdj = if (hasMarkup) "+${formatInr(adj)}" else formatInr(adj)
+                val compBg = MaterialTheme.colorScheme.surfaceVariant
+                    .copy(alpha = 0.5f)
+                    .compositeOver(MaterialTheme.colorScheme.surface)
+                val adjBg = adjColor.copy(alpha = 0.14f).compositeOver(compBg)
 
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f), FormRadius9)
+                        .background(compBg, FormRadius9)
                         .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormRadius9)
                         .padding(horizontal = 10.dp, vertical = 7.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -4340,7 +4442,7 @@ fun LumpSumPackageDealCard(
                         if (kotlin.math.abs(adj) > 0.004) {
                             Box(
                                 modifier = Modifier
-                                    .background(adjColor.copy(alpha = 0.14f), FormRadius7)
+                                    .background(adjBg, FormRadius7)
                                     .padding(horizontal = 6.dp, vertical = 2.dp)
                             ) {
                                 Text(
@@ -4428,10 +4530,7 @@ fun TotalsBreakdownSection(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(
-                        Brush.horizontalGradient(listOf(WorkshopYellow, Color(0xFFFFD54F))),
-                        FormRadius9
-                    )
+                    .background(TotalBannerYellowBrush, FormRadius9)
             ) {
                 Row(
                     modifier = Modifier
@@ -4496,10 +4595,14 @@ private fun CompactCategoryTile(
     modifier: Modifier = Modifier
 ) {
     val (icon, tint) = workTypeIconAndColor(workType)
+    val tileBg = MaterialTheme.colorScheme.surfaceVariant
+        .copy(alpha = 0.4f)
+        .compositeOver(MaterialTheme.colorScheme.surface)
+    val iconTileBg = tint.copy(alpha = 0.14f).compositeOver(tileBg)
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f), FormRadius8)
+            .background(tileBg, FormRadius8)
             .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant, FormRadius8)
             .padding(horizontal = 7.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -4513,7 +4616,7 @@ private fun CompactCategoryTile(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(20.dp)
-                    .background(tint.copy(alpha = 0.14f), RoundedCornerShape(5.dp))
+                    .background(iconTileBg, FormRadius5)
             ) {
                 Icon(
                     imageVector = icon,

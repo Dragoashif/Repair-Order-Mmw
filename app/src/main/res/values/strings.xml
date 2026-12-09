@@ -17,7 +17,7 @@
     <string name="action_sign_in_google">Sign in with Google (Cloud Sync)</string>
     <string name="action_use_offline">Continue Offline (This Device)</string>
     <string name="action_sign_out">Sign Out</string>
-    <string name="search_orders_hint">Search name, reg. no., phone, RO#, model…</string>
+    <string name="search_orders_hint">Search name, reg. no., phone, Order No, model…</string>
     <string name="empty_orders_title">No repair orders yet</string>
     <string name="empty_orders_subtitle">Tap "New Order" to create your first job card, or import a JSON backup.</string>
 </resources>

@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -26,7 +25,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items as listItems
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -38,6 +36,7 @@ import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -58,15 +57,22 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.OrderListFilter
 import com.example.model.OrdersFeedUiState
+import com.example.model.WorkStatus
+import com.example.ui.components.AllCaughtUpArt
+import com.example.ui.components.EmptyBoxArt
 import com.example.ui.components.OrdersLoadingSkeleton
+import com.example.ui.components.PrimaryButton
 import com.example.ui.components.RepairOrderSummaryCard
 import com.example.ui.components.StreamlinedSearchBar
+import com.example.ui.components.WorkshopCarArt
 import com.example.ui.components.WorkshopEmptyStateView
 import com.example.ui.components.WorkshopLiveTrackerCard
+import com.example.ui.theme.Dimens
 import com.example.ui.theme.HeaderSlateBottom
 import com.example.ui.theme.HeaderSlateTop
 import com.example.ui.theme.StatusAmberTextLight
@@ -77,9 +83,7 @@ import com.example.ui.theme.WorkshopYellow
 import com.example.viewmodel.OrderDetailTab
 
 private val PrintTopBrush = Brush.horizontalGradient(listOf(HeaderSlateTop, HeaderSlateBottom))
-private val NewOrderButtonBrush = Brush.horizontalGradient(listOf(WorkshopRed, WorkshopOrangeAccent))
 
-private val Shape10 = RoundedCornerShape(10.dp)
 private val Shape9 = RoundedCornerShape(9.dp)
 private val Shape8 = RoundedCornerShape(8.dp)
 
@@ -112,6 +116,8 @@ fun OrdersListScreen(
     onImportBackup: () -> Unit,
     onNotifyMessage: (String) -> Unit = {},
     selectedOrderIdForHighlight: String? = null,
+    showTipBanner: Boolean = false,
+    onDismissTipBanner: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var activeStatusMenuOrderId by remember { mutableStateOf<String?>(null) }
@@ -119,16 +125,11 @@ fun OrdersListScreen(
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
     val maxWidthDp = LocalConfiguration.current.screenWidthDp.dp
-    val horizontalPad = if (maxWidthDp < 360.dp) 8.dp else 10.dp
+    val horizontalPad = if (maxWidthDp < 360.dp) 8.dp else Dimens.ScreenHorizontalPadding
     val isNarrow = maxWidthDp < 370.dp
-    val columns = when {
-        maxWidthDp >= 960.dp -> 3
-        maxWidthDp >= 580.dp -> 2
-        else -> 1
-    }
+    val isPhone = maxWidthDp < 600.dp
 
     val gridState = rememberLazyGridState()
-    val listState = rememberLazyListState()
 
     val onRequestStatusMenu = remember { { id: String? -> activeStatusMenuOrderId = id } }
     val onRequestMarkPaidMenu = remember { { id: String? -> activeMarkPaidMenuOrderId = id } }
@@ -143,7 +144,6 @@ fun OrdersListScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
             .semantics { testTagsAsResourceId = true },
         contentAlignment = Alignment.TopCenter
     ) {
@@ -156,6 +156,7 @@ fun OrdersListScreen(
             OrdersActionHeader(
                 searchQuery = searchQuery,
                 isNarrow = isNarrow,
+                showNewOrderButton = !isPhone,
                 onSearchChange = onSearchChange,
                 onNewOrder = onNewOrder,
                 onExportBackup = onExportBackup,
@@ -176,7 +177,7 @@ fun OrdersListScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(MaterialTheme.colorScheme.primaryContainer, Shape10)
+                                .background(MaterialTheme.colorScheme.primaryContainer, Dimens.CardShape)
                         ) {
                             Text(
                                 text = feedState.message,
@@ -195,116 +196,25 @@ fun OrdersListScreen(
                             ) {
                                 WorkshopEmptyStateView(
                                     title = "No repair orders yet",
-                                    subtitle = "Tap \"New\" above to create your first job card, or import a JSON backup.",
+                                    subtitle = "Tap \"New Order\" to create your first job card, or import a JSON backup.",
+                                    art = { WorkshopCarArt() },
                                     action = {
-                                        OutlinedButton(
-                                            onClick = onNewOrder,
-                                            shape = Shape9
-                                        ) {
-                                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text("Create First Order", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
-                                        }
+                                        PrimaryButton(
+                                            text = "Create First Order",
+                                            leadingIcon = Icons.Default.Add,
+                                            isCompact = true,
+                                            onClick = onNewOrder
+                                        )
                                     }
                                 )
-                            }
-                        } else if (columns == 1) {
-                            LazyColumn(
-                                state = listState,
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                                contentPadding = PaddingValues(bottom = 14.dp),
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .testTag("orders_list")
-                            ) {
-                                item(key = "tracker", contentType = "header") {
-                                    WorkshopLiveTrackerCard(
-                                        stats = feedState.dashboardMetrics,
-                                        visibleOrdersCount = feedState.uiModels.size,
-                                        pinnedCount = feedState.pinnedCount,
-                                        selectedFilter = selectedStatusFilter,
-                                        onSelectFilter = onSelectStatusFilter
-                                    )
-                                }
-
-                                item(key = "filters", contentType = "filters") {
-                                    OrdersFilterChipsRow(
-                                        selectedStatusFilter = selectedStatusFilter,
-                                        onSelectStatusFilter = onSelectStatusFilter
-                                    )
-                                }
-
-                                if (feedState.hiddenSearchMatchCount > 0) {
-                                    item(key = "hidden_matches", contentType = "warning_banner") {
-                                        HiddenSearchMatchesBanner(
-                                            selectedStatusFilter = selectedStatusFilter,
-                                            hiddenSearchMatchCount = feedState.hiddenSearchMatchCount,
-                                            isDark = isDark,
-                                            onShowAll = onShowAllFilter
-                                        )
-                                    }
-                                }
-
-                                if (feedState.uiModels.isEmpty()) {
-                                    item(key = "empty_filtered", contentType = "empty_state") {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(vertical = 18.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            WorkshopEmptyStateView(
-                                                title = if (feedState.hiddenSearchMatchCount > 0) {
-                                                    "Matches exist in other filters"
-                                                } else {
-                                                    "No matching repair orders"
-                                                },
-                                                subtitle = "Reset filters or clear the search text to view all orders.",
-                                                action = {
-                                                    OutlinedButton(
-                                                        onClick = onClearFiltersAndSearch,
-                                                        shape = Shape9
-                                                    ) {
-                                                        Icon(Icons.Default.FilterAltOff, contentDescription = null, modifier = Modifier.size(16.dp))
-                                                        Spacer(modifier = Modifier.width(6.dp))
-                                                        Text("Clear Filters", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
-                                                    }
-                                                }
-                                            )
-                                        }
-                                    }
-                                } else {
-                                    listItems(
-                                        items = feedState.uiModels,
-                                        key = { it.orderId },
-                                        contentType = { "order_card" }
-                                    ) { uiModel ->
-                                        RepairOrderSummaryCard(
-                                            uiModel = uiModel,
-                                            isDark = isDark,
-                                            isSelectedInTablet = selectedOrderIdForHighlight == uiModel.orderId,
-                                            isStatusMenuOpen = activeStatusMenuOrderId == uiModel.orderId,
-                                            isMarkPaidMenuOpen = activeMarkPaidMenuOrderId == uiModel.orderId,
-                                            onRequestStatusMenu = onRequestStatusMenu,
-                                            onRequestMarkPaidMenu = onRequestMarkPaidMenu,
-                                            onOpenTab = onOpenOrder,
-                                            onDuplicate = onDuplicateOrder,
-                                            onTogglePin = onTogglePin,
-                                            onQuickStatusChange = onQuickStatusChange,
-                                            onMarkPaid = onMarkOrderPaid,
-                                            onOpenReceiptScreen = onOpenReceiptScreen,
-                                            onNotifyMessage = onNotifyMessage
-                                        )
-                                    }
-                                }
                             }
                         } else {
                             LazyVerticalGrid(
                                 state = gridState,
-                                columns = GridCells.Fixed(columns),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                columns = GridCells.Adaptive(minSize = 340.dp),
+                                verticalArrangement = Arrangement.spacedBy(Dimens.ItemSpacing),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                contentPadding = PaddingValues(bottom = 14.dp),
+                                contentPadding = PaddingValues(bottom = if (isPhone) 84.dp else 16.dp),
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .testTag("orders_list")
@@ -321,6 +231,43 @@ fun OrdersListScreen(
                                         selectedFilter = selectedStatusFilter,
                                         onSelectFilter = onSelectStatusFilter
                                     )
+                                }
+
+                                if (showTipBanner) {
+                                    item(
+                                        key = "tip_banner",
+                                        contentType = "tip_banner",
+                                        span = { GridItemSpan(maxLineSpan) }
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(
+                                                    if (isDark) Color(0xFF212634) else Color(0xFFFFF8E1),
+                                                    Dimens.CardShape
+                                                )
+                                                .border(1.dp, WorkshopOrangeAccent, Dimens.CardShape)
+                                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text(
+                                                text = "Tap any card to open. Use Work, Pay and Receipt for quick actions.",
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            TextButton(
+                                                onClick = onDismissTipBanner,
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                                modifier = Modifier.heightIn(min = 32.dp)
+                                            ) {
+                                                Text("Got it", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                    }
                                 }
 
                                 item(
@@ -361,6 +308,9 @@ fun OrdersListScreen(
                                                 .padding(vertical = 18.dp),
                                             contentAlignment = Alignment.Center
                                         ) {
+                                            val isAllCaughtUpFilter = selectedStatusFilter == OrderListFilter.PENDING_WORK ||
+                                                selectedStatusFilter == OrderListFilter.DUE_UNPAID ||
+                                                selectedStatusFilter == WorkStatus.IN_PROGRESS.label
                                             WorkshopEmptyStateView(
                                                 title = if (feedState.hiddenSearchMatchCount > 0) {
                                                     "Matches exist in other filters"
@@ -368,6 +318,9 @@ fun OrdersListScreen(
                                                     "No matching repair orders"
                                                 },
                                                 subtitle = "Reset filters or clear the search text to view all orders.",
+                                                art = {
+                                                    if (isAllCaughtUpFilter) AllCaughtUpArt() else EmptyBoxArt()
+                                                },
                                                 action = {
                                                     OutlinedButton(
                                                         onClick = onClearFiltersAndSearch,
@@ -411,6 +364,27 @@ fun OrdersListScreen(
                 }
             }
         }
+
+        if (isPhone) {
+            FloatingActionButton(
+                onClick = onNewOrder,
+                containerColor = WorkshopRed,
+                contentColor = Color.White,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(16.dp)
+                    .testTag("new_order_button")
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 14.dp)
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = "New Order")
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("New Order", fontWeight = FontWeight.Bold, maxLines = 1)
+                }
+            }
+        }
     }
 }
 
@@ -424,8 +398,8 @@ private fun HiddenSearchMatchesBanner(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(WorkshopYellow.copy(alpha = if (isDark) 0.14f else 0.28f), Shape8)
-            .border(1.dp, WorkshopOrangeAccent.copy(alpha = 0.6f), Shape8)
+            .background(if (isDark) Color(0xFF342B12) else Color(0xFFFFF1C7), Shape8)
+            .border(1.dp, if (isDark) Color(0xFFB55E17) else Color(0xFFED8933), Shape8)
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -462,6 +436,7 @@ private fun HiddenSearchMatchesBanner(
 private fun OrdersActionHeader(
     searchQuery: String,
     isNarrow: Boolean,
+    showNewOrderButton: Boolean,
     onSearchChange: (String) -> Unit,
     onNewOrder: () -> Unit,
     onExportBackup: () -> Unit,
@@ -480,14 +455,19 @@ private fun OrdersActionHeader(
             StreamlinedSearchBar(
                 searchQuery = searchQuery,
                 onSearchChange = onSearchChange,
-                placeholder = "Search reg, phone, name, RO#",
+                placeholder = "Search reg, phone, name, Order No",
                 testTag = "search_orders_input",
                 modifier = Modifier.weight(1f)
             )
-            NewOrderButton(
-                compact = isNarrow,
-                onNewOrder = onNewOrder
-            )
+            if (showNewOrderButton) {
+                PrimaryButton(
+                    text = if (isNarrow) "New" else "New Order",
+                    leadingIcon = Icons.Default.Add,
+                    isCompact = isNarrow,
+                    testTag = "new_order_button",
+                    onClick = onNewOrder
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(3.dp))
@@ -513,7 +493,14 @@ private fun OrdersActionHeader(
                         modifier = Modifier.size(13.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Export", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        text = "Export",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
 
                 if (exportMenuExpanded) {
@@ -571,7 +558,14 @@ private fun OrdersActionHeader(
                     modifier = Modifier.size(13.dp)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Import", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    text = "Import",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
 
             Box(
@@ -596,7 +590,10 @@ private fun OrdersActionHeader(
                         text = "Receipt",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = WorkshopYellow
+                        color = WorkshopYellow,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -646,46 +643,12 @@ private fun OrdersFilterChipsRow(
                     text = status,
                     fontSize = 10.5.sp,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    color = if (isSelected) WorkshopYellow else chipUnselectedText
+                    color = if (isSelected) WorkshopYellow else chipUnselectedText,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun NewOrderButton(
-    compact: Boolean,
-    onNewOrder: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Box(
-        modifier = modifier
-            .heightIn(min = 38.dp)
-            .background(NewOrderButtonBrush, Shape9)
-            .clickable(onClick = onNewOrder)
-            .padding(vertical = 7.dp)
-            .testTag("new_order_button"),
-        contentAlignment = Alignment.Center
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(horizontal = if (compact) 10.dp else 12.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Default.Add,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(15.dp)
-            )
-            Spacer(modifier = Modifier.width(3.dp))
-            Text(
-                text = if (compact) "New" else "New Order",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White
-            )
         }
     }
 }

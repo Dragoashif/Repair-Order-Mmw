@@ -3,6 +3,7 @@ package com.example.viewmodel
 import android.util.Log
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -139,7 +140,8 @@ sealed interface UndoPayload {
 data class FeedbackMessage(
     val id: Long = System.nanoTime(),
     val text: String,
-    val undoPayload: UndoPayload? = null
+    val undoPayload: UndoPayload? = null,
+    val savedNewOrderId: String? = null
 )
 
 class OrdersViewModel(
@@ -458,8 +460,16 @@ class OrdersViewModel(
         _feedbackEvent.value = null
     }
 
-    fun showFeedback(message: String, undoPayload: UndoPayload? = null) {
-        _feedbackEvent.value = FeedbackMessage(text = message, undoPayload = undoPayload)
+    fun showFeedback(
+        message: String,
+        undoPayload: UndoPayload? = null,
+        savedNewOrderId: String? = null
+    ) {
+        _feedbackEvent.value = FeedbackMessage(
+            text = message,
+            undoPayload = undoPayload,
+            savedNewOrderId = savedNewOrderId
+        )
     }
 
     private suspend fun migrateLegacyDefaultHardwareSizesIfNeeded(items: List<MaterialItem>) {
@@ -1170,6 +1180,7 @@ class OrdersViewModel(
                 ?: _baselineOrder.value?.takeIf {
                     _isEditingExistingOrder.value && OrderBackupManager.sanitizeDocId(it.id) == safeId
                 }
+            val isBrandNewOrder = previousOrder == null && !_isEditingExistingOrder.value
 
             val updated = order.compactForStorage().copy(
                 id = safeId,
@@ -1193,7 +1204,12 @@ class OrdersViewModel(
                 }
                 showFeedback(
                     message = finalMsg,
-                    undoPayload = undoPayload
+                    undoPayload = undoPayload,
+                    savedNewOrderId = if (isBrandNewOrder && customSuccessMessage == null && undoPayload == null) {
+                        updated.id
+                    } else {
+                        null
+                    }
                 )
                 onSaved(updated)
             } else {
@@ -1420,7 +1436,7 @@ class OrdersViewModel(
                     WorkStatus.READY -> if (isDark) StatusGreenBgDark to StatusGreenDark else StatusGreenBgLight to StatusGreenLight
                     WorkStatus.DELIVERED -> if (isDark) Color(0xFF13151B) to WorkshopYellow else WorkshopBlack to WorkshopYellow
                 }
-                val workStatusBorderColor = workStatusTextColor.copy(alpha = 0.35f)
+                val workStatusBorderColor = workStatusTextColor.copy(alpha = 0.35f).compositeOver(workStatusBgColor)
 
                 val (paymentBgColor, paymentTextColor) = when (totals.paymentStatus) {
                     PaymentStatus.UNPAID -> if (isDark) Color(0xFF4E1616) to Color(0xFFFF8A80) else Color(0xFFFFEBEE) to Color(0xFFB71C1C)
@@ -1470,17 +1486,17 @@ class OrdersViewModel(
                     "Workshop Materials"
                 }
                 val totalAnnotated = buildAnnotatedString {
-                    withStyle(SpanStyle(fontSize = 10.sp, color = mutedColor)) { append("Total: ") }
-                    withStyle(SpanStyle(fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = surfaceColor)) { append(totalFormatted) }
+                    withStyle(SpanStyle(fontSize = 10.5.sp, color = mutedColor)) { append("Total: ") }
+                    withStyle(SpanStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = surfaceColor)) { append(totalFormatted) }
                 }
                 val paidAnnotated = buildAnnotatedString {
-                    withStyle(SpanStyle(fontSize = 10.sp, color = mutedColor)) { append("Paid: ") }
-                    withStyle(SpanStyle(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = paidColor)) { append(paidFormatted) }
+                    withStyle(SpanStyle(fontSize = 10.5.sp, color = mutedColor)) { append("Paid: ") }
+                    withStyle(SpanStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = paidColor)) { append(paidFormatted) }
                 }
-                val dueColor = if (showMarkPaid) primaryColor else surfaceColor
+                val dueColor = if (showMarkPaid) primaryColor else paidColor
                 val dueAnnotated = buildAnnotatedString {
-                    withStyle(SpanStyle(fontSize = 10.sp, color = mutedColor)) { append("Due: ") }
-                    withStyle(SpanStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = dueColor)) { append(dueFormatted) }
+                    withStyle(SpanStyle(fontSize = 11.sp, color = mutedColor)) { append("Due: ") }
+                    withStyle(SpanStyle(fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = dueColor)) { append(dueFormatted) }
                 }
                 val whatsAppMessage = buildWhatsAppUpdateMessage(
                     order = order,
@@ -1491,7 +1507,7 @@ class OrdersViewModel(
                 OrderCardUiModel(
                     orderId = order.id,
                     orderKeyLabel = orderKeyLabel,
-                    orderNoDisplay = order.orderNo.ifBlank { "RO" },
+                    orderNoDisplay = order.orderNo.ifBlank { "Order" },
                     orderNoCopyValue = order.orderNo,
                     isPinned = order.pinned,
                     regDisplay = regDisplay,

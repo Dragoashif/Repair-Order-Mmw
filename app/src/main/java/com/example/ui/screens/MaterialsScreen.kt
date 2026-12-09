@@ -30,13 +30,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -81,16 +78,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -98,6 +92,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -117,6 +112,7 @@ import com.example.domain.calculator.isSizeAllowedForKind
 import com.example.domain.calculator.parseAmount
 import com.example.domain.calculator.roundCurrency
 import com.example.domain.calculator.sanitizeMaterialForSizeKind
+import com.example.ui.components.EmptyBoxArt
 import com.example.ui.components.MaterialHardwareVectorBadge
 import com.example.ui.components.PulsingLiveDot
 import com.example.ui.components.StreamlinedSearchBar
@@ -125,20 +121,18 @@ import com.example.ui.components.WorkshopEmptyStateView
 import com.example.ui.components.WorkshopTextField
 import com.example.ui.components.animatedDarkHeaderGlow
 import com.example.ui.components.copyToClipboardWithToast
+import com.example.ui.theme.Dimens
 import com.example.ui.theme.HeaderSlateBottom
-import com.example.ui.theme.LightBackground
-import com.example.ui.theme.LightBackgroundBottom
 import com.example.ui.theme.StatusGreenDark
 import com.example.ui.theme.StatusGreenLight
 import com.example.ui.theme.WorkshopBlack
 import com.example.ui.theme.WorkshopOrangeAccent
-import com.example.ui.theme.WorkshopPitchBlack
 import com.example.ui.theme.WorkshopRed
 import com.example.ui.theme.WorkshopYellow
 import java.util.Locale
 
-private val MatCardShape = RoundedCornerShape(14.dp)
-private val MatItemShape = RoundedCornerShape(11.dp)
+private val MatCardShape = Dimens.CardShape
+private val MatItemShape = Dimens.CardShape
 private val MatPillShape = RoundedCornerShape(8.dp)
 private val MatActionBrush = Brush.horizontalGradient(listOf(WorkshopRed, WorkshopOrangeAccent))
 
@@ -213,16 +207,14 @@ fun MaterialsScreen(
     }
 
     Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+        modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 1360.dp)
-                .padding(horizontal = 10.dp, vertical = 6.dp),
+                .padding(horizontal = Dimens.ScreenHorizontalPadding, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             // Obsidian Top Inventory Summary + Calculator & Add Actions
@@ -279,7 +271,14 @@ fun MaterialsScreen(
                 ) {
                     Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(15.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Cat & Sizes", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(
+                        text = "Cat & Sizes",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
 
@@ -299,8 +298,7 @@ fun MaterialsScreen(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .height(32.dp)
-                        .clip(MatPillShape)
-                        .background(if (allSelected) WorkshopBlack else matPillBg)
+                        .background(if (allSelected) WorkshopBlack else matPillBg, MatPillShape)
                         .border(1.dp, if (allSelected) WorkshopBlack else matPillBorder, MatPillShape)
                         .clickable { selectedFilter = "ALL" }
                         .padding(horizontal = 10.dp)
@@ -309,7 +307,10 @@ fun MaterialsScreen(
                         text = "All (${materials.size})",
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (allSelected) WorkshopYellow else matPillText
+                        color = if (allSelected) WorkshopYellow else matPillText,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 val lowSelected = selectedFilter == "LOW_STOCK"
@@ -317,8 +318,7 @@ fun MaterialsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .height(32.dp)
-                        .clip(MatPillShape)
-                        .background(if (lowSelected) WorkshopRed else matPillBg)
+                        .background(if (lowSelected) WorkshopRed else matPillBg, MatPillShape)
                         .border(1.dp, if (lowSelected) WorkshopRed else matPillBorder, MatPillShape)
                         .clickable {
                             selectedFilter = if (selectedFilter == "LOW_STOCK") "ALL" else "LOW_STOCK"
@@ -338,7 +338,10 @@ fun MaterialsScreen(
                         text = "Low Stock (${lowStockMaterials.size})",
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (lowSelected) Color.White else matPillText
+                        color = if (lowSelected) Color.White else matPillText,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 allCategories.forEach { cat ->
@@ -348,8 +351,7 @@ fun MaterialsScreen(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .height(32.dp)
-                            .clip(MatPillShape)
-                            .background(if (isSel) WorkshopBlack else matPillBg)
+                            .background(if (isSel) WorkshopBlack else matPillBg, MatPillShape)
                             .border(1.dp, if (isSel) WorkshopBlack else matPillBorder, MatPillShape)
                             .clickable { selectedFilter = if (isSel) "ALL" else cat }
                             .padding(horizontal = 10.dp)
@@ -358,7 +360,10 @@ fun MaterialsScreen(
                             text = "$cat ($count)",
                             fontSize = 11.5.sp,
                             fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSel) WorkshopYellow else matPillText
+                            color = if (isSel) WorkshopYellow else matPillText,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -373,7 +378,7 @@ fun MaterialsScreen(
                         "No workshop materials yet"
                     },
                     subtitle = "Track gypsum screws (inches), nut bolts & washers (No.), padlocks, push locks & workshop consumables.",
-                    drawableRes = R.drawable.ic_vector_workshop_hero,
+                    art = { EmptyBoxArt() },
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
@@ -392,67 +397,29 @@ fun MaterialsScreen(
                     }
                 }
             } else {
-                val density = LocalDensity.current
-                val configScreenWidthDp = LocalConfiguration.current.screenWidthDp
-                var listWidthPx by remember { mutableIntStateOf(0) }
-                val listWidthDp = if (listWidthPx > 0) with(density) { listWidthPx.toDp() } else configScreenWidthDp.dp
-                val columns = when {
-                    listWidthDp >= 1000.dp -> 3
-                    listWidthDp >= 640.dp -> 2
-                    else -> 1
-                }
                 val gridState = rememberLazyGridState()
-                val listState = rememberLazyListState()
-                Box(
+                LazyVerticalGrid(
+                    state = gridState,
+                    columns = GridCells.Adaptive(minSize = 340.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(bottom = 24.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .onSizeChanged { listWidthPx = it.width }
                 ) {
-                    if (columns > 1) {
-                        LazyVerticalGrid(
-                            state = gridState,
-                            columns = GridCells.Fixed(columns),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            contentPadding = PaddingValues(bottom = 24.dp),
-                            modifier = Modifier.fillMaxSize()
-                        ) {
-                            gridItems(
-                                items = filteredMaterials,
-                                key = { "mat_${it.id}" },
-                                contentType = { "material_card" }
-                            ) { item ->
-                                MaterialCatalogCard(
-                                    item = item,
-                                    isDark = isDark,
-                                    onRestock = { restockTarget = item },
-                                    onEdit = { editingMaterial = item },
-                                    onDelete = { deleteTarget = item }
-                                )
-                            }
-                        }
-                    } else {
-                        LazyColumn(
-                            state = listState,
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            contentPadding = PaddingValues(bottom = 24.dp),
-                            modifier = Modifier.fillMaxSize()
-                        ) {
-                            items(
-                                items = filteredMaterials,
-                                key = { "mat_${it.id}" },
-                                contentType = { "material_card" }
-                            ) { item ->
-                                MaterialCatalogCard(
-                                    item = item,
-                                    isDark = isDark,
-                                    onRestock = { restockTarget = item },
-                                    onEdit = { editingMaterial = item },
-                                    onDelete = { deleteTarget = item }
-                                )
-                            }
-                        }
+                    gridItems(
+                        items = filteredMaterials,
+                        key = { "mat_${it.id}" },
+                        contentType = { "material_card" }
+                    ) { item ->
+                        MaterialCatalogCard(
+                            item = item,
+                            isDark = isDark,
+                            onRestock = { restockTarget = item },
+                            onEdit = { editingMaterial = item },
+                            onDelete = { deleteTarget = item }
+                        )
                     }
                 }
             }
@@ -579,8 +546,8 @@ private fun MaterialsOverviewCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(MatCardShape)
-            .animatedDarkHeaderGlow()
+            .heightIn(min = Dimens.HeaderCardMinHeight)
+            .animatedDarkHeaderGlow(MatCardShape)
             .border(1.dp, Color(0xFF33394A), MatCardShape)
             .padding(11.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -621,10 +588,11 @@ private fun MaterialsOverviewCard(
                 }
             }
             if (lowStockCount > 0) {
+                val lowBadgeBg = WorkshopRed.copy(alpha = 0.28f).compositeOver(HeaderSlateBottom)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .background(WorkshopRed.copy(alpha = 0.28f), MatPillShape)
+                        .background(lowBadgeBg, MatPillShape)
                         .border(1.dp, WorkshopRed, MatPillShape)
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
@@ -664,7 +632,14 @@ private fun MaterialsOverviewCard(
             ) {
                 Icon(Icons.Default.Calculate, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(5.dp))
-                Text("Calculator", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(
+                    text = "Calculator",
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
 
             Box(
@@ -672,8 +647,7 @@ private fun MaterialsOverviewCard(
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 40.dp)
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(MatActionBrush)
+                    .background(MatActionBrush, RoundedCornerShape(9.dp))
                     .clickable { onAddMaterial() }
                     .padding(horizontal = 10.dp, vertical = 6.dp)
                     .testTag("add_material_button")
@@ -681,7 +655,15 @@ private fun MaterialsOverviewCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Add Material", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
+                    Text(
+                        text = "Add Material",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
@@ -737,7 +719,7 @@ private fun LowStockAlertBanner(
         }
 
         val chipBg = MaterialTheme.colorScheme.surface
-        val chipBorder = WorkshopRed.copy(alpha = 0.5f)
+        val chipBorder = WorkshopRed.copy(alpha = 0.5f).compositeOver(chipBg)
         val chipText = MaterialTheme.colorScheme.onSurface
         Row(
             modifier = Modifier
@@ -749,8 +731,7 @@ private fun LowStockAlertBanner(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .clip(MatPillShape)
-                        .background(chipBg)
+                        .background(chipBg, MatPillShape)
                         .border(1.dp, chipBorder, MatPillShape)
                         .clickable { onRestockItem(item) }
                         .padding(horizontal = 8.dp, vertical = 5.dp)
@@ -766,7 +747,10 @@ private fun LowStockAlertBanner(
                         text = "+Restock",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = WorkshopRed
+                        color = WorkshopRed,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -799,14 +783,25 @@ private fun MaterialCatalogCard(
 
     val badgeShape5 = RoundedCornerShape(5.dp)
     val badgeShape6 = RoundedCornerShape(6.dp)
+    val cardSurface = MaterialTheme.colorScheme.surface
+    val surfaceVar = MaterialTheme.colorScheme.surfaceVariant
+    val outlineVar = MaterialTheme.colorScheme.outlineVariant
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val sizeKindBg = primaryColor.copy(alpha = 0.1f).compositeOver(cardSurface)
+    val defaultSizeBg = WorkshopYellow.copy(alpha = if (isDark) 0.18f else 0.35f).compositeOver(cardSurface)
+    val rateDefaultBg = WorkshopYellow.copy(alpha = if (isDark) 0.22f else 0.35f).compositeOver(cardSurface)
+    val rateNormalBg = surfaceVar.copy(alpha = 0.5f).compositeOver(cardSurface)
+    val cardDividerColor = outlineVar.copy(alpha = 0.7f).compositeOver(cardSurface)
+    val stockBadgeBg = stockColor.copy(alpha = 0.13f).compositeOver(cardSurface)
+    val stockBadgeBorder = stockColor.copy(alpha = 0.45f).compositeOver(stockBadgeBg)
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface, MatItemShape)
+            .background(cardSurface, MatItemShape)
             .border(
                 width = if (item.isLowStock) 1.4.dp else 1.dp,
-                color = if (item.isLowStock) WorkshopOrangeAccent else MaterialTheme.colorScheme.outlineVariant,
+                color = if (item.isLowStock) WorkshopOrangeAccent else outlineVar,
                 shape = MatItemShape
             )
             .padding(10.dp)
@@ -842,7 +837,7 @@ private fun MaterialCatalogCard(
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
-                            .background(MaterialTheme.colorScheme.surfaceVariant, badgeShape5)
+                            .background(surfaceVar, badgeShape5)
                             .padding(horizontal = 6.dp, vertical = 2.dp)
                     )
                     if (sizeKind != MaterialSizeKind.CUSTOM) {
@@ -850,9 +845,9 @@ private fun MaterialCatalogCard(
                             text = sizeKind.badgeLabel,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = primaryColor,
                             modifier = Modifier
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f), badgeShape5)
+                                .background(sizeKindBg, badgeShape5)
                                 .padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
@@ -863,7 +858,7 @@ private fun MaterialCatalogCard(
                             fontWeight = FontWeight.Bold,
                             color = if (isDark) WorkshopYellow else WorkshopBlack,
                             modifier = Modifier
-                                .background(WorkshopYellow.copy(alpha = if (isDark) 0.18f else 0.35f), badgeShape5)
+                                .background(defaultSizeBg, badgeShape5)
                                 .padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
@@ -904,13 +899,12 @@ private fun MaterialCatalogCard(
                         color = if (isDefault && !isDark) WorkshopBlack else MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier
                             .background(
-                                if (isDefault) WorkshopYellow.copy(alpha = if (isDark) 0.22f else 0.35f)
-                                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                if (isDefault) rateDefaultBg else rateNormalBg,
                                 badgeShape6
                             )
                             .border(
                                 1.dp,
-                                if (isDefault) WorkshopOrangeAccent else MaterialTheme.colorScheme.outlineVariant,
+                                if (isDefault) WorkshopOrangeAccent else outlineVar,
                                 badgeShape6
                             )
                             .padding(horizontal = 7.dp, vertical = 3.dp)
@@ -927,7 +921,7 @@ private fun MaterialCatalogCard(
             )
         }
 
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+        HorizontalDivider(color = cardDividerColor)
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -942,8 +936,8 @@ private fun MaterialCatalogCard(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .background(stockColor.copy(alpha = 0.13f), badgeShape6)
-                        .border(1.dp, stockColor.copy(alpha = 0.45f), badgeShape6)
+                        .background(stockBadgeBg, badgeShape6)
+                        .border(1.dp, stockBadgeBorder, badgeShape6)
                         .padding(horizontal = 7.dp, vertical = 3.dp)
                 ) {
                     if (item.isLowStock) {
@@ -1172,8 +1166,11 @@ private fun MaterialEditorDialog(
                         onAmountChange = { unitRate = it },
                         showClearButton = false
                     )
+                    val lockNoteBg = MaterialTheme.colorScheme.surfaceVariant
+                        .copy(alpha = 0.45f)
+                        .compositeOver(MaterialTheme.colorScheme.surface)
                     Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        color = lockNoteBg,
                         shape = RoundedCornerShape(10.dp),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier.fillMaxWidth()
@@ -1226,8 +1223,11 @@ private fun MaterialEditorDialog(
                         )
                     }
 
+                    val sizeSectionBg = MaterialTheme.colorScheme.surfaceVariant
+                        .copy(alpha = 0.35f)
+                        .compositeOver(MaterialTheme.colorScheme.surface)
                     Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                        color = sizeSectionBg,
                         shape = RoundedCornerShape(10.dp),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier.fillMaxWidth()
@@ -1628,10 +1628,13 @@ fun MaterialCategoriesManagerDialog(
                         1 to "Screws (in)",
                         2 to "Bolts (No.)"
                     )
+                    val unselectedTabBg = MaterialTheme.colorScheme.surfaceVariant
+                        .copy(alpha = 0.6f)
+                        .compositeOver(MaterialTheme.colorScheme.surface)
                     tabs.forEach { (tabIndex, label) ->
                         val isSelected = activeTab == tabIndex
                         Surface(
-                            color = if (isSelected) WorkshopYellow else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                            color = if (isSelected) WorkshopYellow else unselectedTabBg,
                             shape = RoundedCornerShape(8.dp),
                             border = BorderStroke(
                                 1.dp,
@@ -1640,7 +1643,6 @@ fun MaterialCategoriesManagerDialog(
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = 36.dp)
-                                .clip(RoundedCornerShape(8.dp))
                                 .clickable {
                                     activeTab = tabIndex
                                     newSizeInput = ""
@@ -1709,11 +1711,14 @@ fun MaterialCategoriesManagerDialog(
                                 }
                                 val isEditingThis = editingCatOld.equals(cat, ignoreCase = true)
 
+                                val catRowBg = MaterialTheme.colorScheme.surfaceVariant
+                                    .copy(alpha = 0.45f)
+                                    .compositeOver(MaterialTheme.colorScheme.surface)
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .background(
-                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                            catRowBg,
                                             RoundedCornerShape(8.dp)
                                         )
                                         .padding(horizontal = 10.dp, vertical = 7.dp),
@@ -1864,11 +1869,14 @@ fun MaterialCategoriesManagerDialog(
                                     val isEditingThis = editingSizeOld?.first == sizeKind && editingSizeOld?.second.equals(sz, ignoreCase = true)
                                     val editTrimmed = editingSizeText.trim()
                                     val editValid = editTrimmed.isNotEmpty() && isSizeAllowedForKind(editTrimmed, sizeKind)
+                                    val sizeRowBg = MaterialTheme.colorScheme.surfaceVariant
+                                        .copy(alpha = 0.45f)
+                                        .compositeOver(MaterialTheme.colorScheme.surface)
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .background(
-                                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                                sizeRowBg,
                                                 RoundedCornerShape(8.dp)
                                             )
                                             .padding(horizontal = 10.dp, vertical = 7.dp),
@@ -2177,8 +2185,11 @@ private fun MaterialQuickCalculatorDialog(
                     }
 
                     if (lines.isEmpty()) {
+                        val emptyEstBg = MaterialTheme.colorScheme.surfaceVariant
+                            .copy(alpha = 0.45f)
+                            .compositeOver(MaterialTheme.colorScheme.surface)
                         Surface(
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                            color = emptyEstBg,
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -2225,8 +2236,11 @@ private fun MaterialQuickCalculatorDialog(
                                 }
                             }
 
+                            val lineBg = MaterialTheme.colorScheme.surfaceVariant
+                                .copy(alpha = 0.35f)
+                                .compositeOver(MaterialTheme.colorScheme.surface)
                             Surface(
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                                color = lineBg,
                                 shape = RoundedCornerShape(10.dp),
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                 modifier = Modifier.fillMaxWidth()

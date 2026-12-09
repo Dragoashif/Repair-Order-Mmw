@@ -54,6 +54,10 @@ object A4PrintHelper {
     private const val CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2f
     private const val BOTTOM_LIMIT = PAGE_HEIGHT - MARGIN - FOOTER_RESERVE
 
+    private fun clipText(text: String, paint: TextPaint, maxW: Float): String {
+        return TextUtils.ellipsize(text, paint, maxW.coerceAtLeast(12f), TextUtils.TruncateAt.END).toString()
+    }
+
     fun printRepairOrder(
         context: Context,
         order: RepairOrder,
@@ -371,8 +375,9 @@ object A4PrintHelper {
                 if (pdfDoc != null) {
                     p.mutedPaint.textAlign = Paint.Align.LEFT
                     p.mutedPaint.textSize = 7.8f
+                    val contTitle = clipText("${WorkshopInfo.NAME.uppercase()} • $continuationLabel", p.mutedPaint, CONTENT_WIDTH)
                     canvas.drawText(
-                        "${WorkshopInfo.NAME.uppercase()} • $continuationLabel",
+                        contTitle,
                         MARGIN,
                         y + 9f,
                         p.mutedPaint
@@ -388,15 +393,17 @@ object A4PrintHelper {
             if (pdfDoc != null && totalPagesKnown > 0) {
                 p.mutedPaint.textSize = 7.6f
                 p.mutedPaint.textAlign = Paint.Align.LEFT
+                val footerLeft = clipText("${WorkshopInfo.NAME} • Official Document", p.mutedPaint, CONTENT_WIDTH * 0.65f)
                 canvas.drawText(
-                    "${WorkshopInfo.NAME} • Official Document",
+                    footerLeft,
                     MARGIN,
                     PAGE_HEIGHT - MARGIN + 6f,
                     p.mutedPaint
                 )
                 p.mutedPaint.textAlign = Paint.Align.RIGHT
+                val footerRight = clipText("Page $pageIndex of $totalPagesKnown", p.mutedPaint, CONTENT_WIDTH * 0.35f)
                 canvas.drawText(
-                    "Page $pageIndex of $totalPagesKnown",
+                    footerRight,
                     PAGE_WIDTH - MARGIN,
                     PAGE_HEIGHT - MARGIN + 6f,
                     p.mutedPaint
@@ -695,7 +702,8 @@ object A4PrintHelper {
                 p.boldPaint.textAlign = Paint.Align.LEFT
                 val fm = p.boldPaint.fontMetrics
                 val textY = yTop + h / 2f - (fm.ascent + fm.descent) / 2f
-                canvas.drawText(texts.firstOrNull().orEmpty(), left + 7f, textY, p.boldPaint)
+                val clippedBanner = clipText(texts.firstOrNull().orEmpty(), p.boldPaint, CONTENT_WIDTH - 14f)
+                canvas.drawText(clippedBanner, left + 7f, textY, p.boldPaint)
                 canvas.drawRect(RectF(left, yTop, right, yTop + h), p.cardBorderPaint)
             }
             return yTop + h
@@ -954,7 +962,7 @@ object A4PrintHelper {
         }
 
         if (billedParts.isNotEmpty() || customerParts.isEmpty()) {
-            val partWidths = floatArrayOf(30f, CONTENT_WIDTH - 30f - 34f - 58f - 62f - 58f - 70f, 34f, 58f, 62f, 58f, 70f)
+            val partWidths = floatArrayOf(30f, CONTENT_WIDTH - 30f - 40f - 58f - 62f - 58f - 70f, 40f, 58f, 62f, 58f, 70f)
             val partAligns = arrayOf(
                 Paint.Align.CENTER, Paint.Align.LEFT, Paint.Align.CENTER,
                 Paint.Align.RIGHT, Paint.Align.CENTER, Paint.Align.CENTER, Paint.Align.RIGHT
@@ -1024,7 +1032,7 @@ object A4PrintHelper {
 
         // 6. Customer-Supplied Parts (Not Billed)
         if (customerParts.isNotEmpty()) {
-            val cpWidths = floatArrayOf(30f, CONTENT_WIDTH - 30f - 34f - 66f - 62f - 70f, 34f, 66f, 62f, 70f)
+            val cpWidths = floatArrayOf(30f, CONTENT_WIDTH - 30f - 40f - 66f - 62f - 70f, 40f, 66f, 62f, 70f)
             val cpAligns = arrayOf(Paint.Align.CENTER, Paint.Align.LEFT, Paint.Align.CENTER, Paint.Align.CENTER, Paint.Align.CENTER, Paint.Align.RIGHT)
 
             fun drawCpBanner() {
@@ -1216,23 +1224,30 @@ object A4PrintHelper {
                 val row = idx / 2
                 val cx = leftSumX + 10f + col * (halfSumW + 8f)
                 val cy = y + 27f + row * 14.5f
-                p.textPaint.textSize = 7.6f
-                p.textPaint.textAlign = Paint.Align.LEFT
-                c.drawText(label, cx, cy, p.textPaint)
                 p.boldPaint.textSize = 7.6f
                 p.boldPaint.textAlign = Paint.Align.RIGHT
-                c.drawText(valueText, cx + halfSumW, cy, p.boldPaint)
+                val safeVal = clipText(valueText, p.boldPaint, halfSumW * 0.55f)
+                val valW = p.boldPaint.measureText(safeVal)
+                p.textPaint.textSize = 7.6f
+                p.textPaint.textAlign = Paint.Align.LEFT
+                val safeLabel = clipText(label, p.textPaint, halfSumW - valW - 6f)
+                c.drawText(safeLabel, cx, cy, p.textPaint)
+                c.drawText(safeVal, cx + halfSumW, cy, p.boldPaint)
             }
 
             var ry = y + 17f
             val rPad = 10f
             fun drawRightKV(label: String, value: String) {
-                p.textPaint.textSize = 8.0f
-                p.textPaint.textAlign = Paint.Align.LEFT
-                c.drawText(label, rightSumX + rPad, ry, p.textPaint)
+                val maxRowW = rightSumW - rPad * 2f
                 p.boldPaint.textSize = 8.2f
                 p.boldPaint.textAlign = Paint.Align.RIGHT
-                c.drawText(value, rightSumX + rightSumW - rPad, ry, p.boldPaint)
+                val safeVal = clipText(value, p.boldPaint, maxRowW * 0.6f)
+                val valW = p.boldPaint.measureText(safeVal)
+                p.textPaint.textSize = 8.0f
+                p.textPaint.textAlign = Paint.Align.LEFT
+                val safeLabel = clipText(label, p.textPaint, maxRowW - valW - 6f)
+                c.drawText(safeLabel, rightSumX + rPad, ry, p.textPaint)
+                c.drawText(safeVal, rightSumX + rightSumW - rPad, ry, p.boldPaint)
                 ry += 15f
             }
             if (isLumpSum) {
@@ -1244,22 +1259,26 @@ object A4PrintHelper {
 
             val yellowBox = RectF(rightSumX + 8f, y + sumBoxH - 30f, rightSumX + rightSumW - 8f, y + sumBoxH - 6f)
             c.drawRoundRect(yellowBox, 5f, 5f, p.yellowFillPaint)
+            val rawAmtText = formatInr(totals.totalAmount)
+            p.boldPaint.textSize = 10.0f
+            p.boldPaint.textAlign = Paint.Align.RIGHT
+            val amtW = p.boldPaint.measureText(rawAmtText)
+            val fmRight = p.boldPaint.fontMetrics
+            c.drawText(
+                rawAmtText,
+                yellowBox.right - 9f,
+                yellowBox.centerY() - (fmRight.ascent + fmRight.descent) / 2f,
+                p.boldPaint
+            )
             p.boldPaint.textSize = 8.4f
             p.boldPaint.textAlign = Paint.Align.LEFT
             val fmLeft = p.boldPaint.fontMetrics
+            val rawTotalLabel = if (isLumpSum && !includeMatCharge) "Agreed Package Total" else "Total Amount"
+            val clippedTotalLabel = clipText(rawTotalLabel, p.boldPaint, yellowBox.width() - 18f - amtW - 6f)
             c.drawText(
-                if (isLumpSum && !includeMatCharge) "Agreed Package Total" else "Total Amount",
+                clippedTotalLabel,
                 yellowBox.left + 9f,
                 yellowBox.centerY() - (fmLeft.ascent + fmLeft.descent) / 2f,
-                p.boldPaint
-            )
-            p.boldPaint.textSize = 10.0f
-            p.boldPaint.textAlign = Paint.Align.RIGHT
-            val fmRight = p.boldPaint.fontMetrics
-            c.drawText(
-                formatInr(totals.totalAmount),
-                yellowBox.right - 9f,
-                yellowBox.centerY() - (fmRight.ascent + fmRight.descent) / 2f,
                 p.boldPaint
             )
         }
@@ -1364,11 +1383,11 @@ object A4PrintHelper {
             c.drawLine(left, sigLineY, left + 175f, sigLineY, p.sigLinePaint)
             p.boldPaint.textSize = 8.2f
             p.boldPaint.textAlign = Paint.Align.LEFT
-            c.drawText("Customer Signature", left, sigLineY + 11f, p.boldPaint)
+            c.drawText(clipText("Customer Signature", p.boldPaint, CONTENT_WIDTH * 0.48f), left, sigLineY + 11f, p.boldPaint)
 
             c.drawLine(right - 205f, sigLineY, right, sigLineY, p.sigLinePaint)
             p.boldPaint.textAlign = Paint.Align.RIGHT
-            c.drawText("Authorised Signature, ${WorkshopInfo.NAME}", right, sigLineY + 11f, p.boldPaint)
+            c.drawText(clipText("Authorised Signature, ${WorkshopInfo.NAME}", p.boldPaint, CONTENT_WIDTH * 0.48f), right, sigLineY + 11f, p.boldPaint)
         }
         writer.y += sigBlockH
 
@@ -1768,12 +1787,15 @@ object A4PrintHelper {
             var by = y + 28f
             billRows.forEachIndexed { idx, (lbl, v) ->
                 val pLbl = if (idx >= boldBillRowStartIdx) p.boldPaint else p.textPaint
-                pLbl.textSize = 8.2f
-                pLbl.textAlign = Paint.Align.LEFT
-                c.drawText(lbl, leftSumX + 10f, by, pLbl)
                 p.boldPaint.textSize = 8.2f
                 p.boldPaint.textAlign = Paint.Align.RIGHT
-                c.drawText(v, leftSumX + leftSumW - 10f, by, p.boldPaint)
+                val safeV = clipText(v, p.boldPaint, leftSumW * 0.55f)
+                val valW = p.boldPaint.measureText(safeV)
+                pLbl.textSize = 8.2f
+                pLbl.textAlign = Paint.Align.LEFT
+                val safeLbl = clipText(lbl, pLbl, leftSumW - 20f - valW - 6f)
+                c.drawText(safeLbl, leftSumX + 10f, by, pLbl)
+                c.drawText(safeV, leftSumX + leftSumW - 10f, by, p.boldPaint)
                 by += 15.5f
             }
 
@@ -1783,22 +1805,24 @@ object A4PrintHelper {
 
             val yellowBar = RectF(rightSumX + 8f, y + 22f, rightSumX + rightSumW - 8f, y + 54f)
             c.drawRoundRect(yellowBar, 6f, 6f, p.yellowFillPaint)
+            val recAmtText = formatInr(receiptAmount)
+            p.boldPaint.textSize = 11.4f
+            p.boldPaint.textAlign = Paint.Align.RIGHT
+            val amtW = p.boldPaint.measureText(recAmtText)
+            val fmR = p.boldPaint.fontMetrics
+            c.drawText(
+                recAmtText,
+                yellowBar.right - 10f,
+                yellowBar.centerY() - (fmR.ascent + fmR.descent) / 2f,
+                p.boldPaint
+            )
             p.boldPaint.textSize = 8.8f
             p.boldPaint.textAlign = Paint.Align.LEFT
             val fmL = p.boldPaint.fontMetrics
             c.drawText(
-                "AMOUNT RECEIVED",
+                clipText("AMOUNT RECEIVED", p.boldPaint, yellowBar.width() - 20f - amtW - 6f),
                 yellowBar.left + 10f,
                 yellowBar.centerY() - (fmL.ascent + fmL.descent) / 2f,
-                p.boldPaint
-            )
-            p.boldPaint.textSize = 11.4f
-            p.boldPaint.textAlign = Paint.Align.RIGHT
-            val fmR = p.boldPaint.fontMetrics
-            c.drawText(
-                formatInr(receiptAmount),
-                yellowBar.right - 10f,
-                yellowBar.centerY() - (fmR.ascent + fmR.descent) / 2f,
                 p.boldPaint
             )
 
@@ -1855,11 +1879,11 @@ object A4PrintHelper {
             c.drawLine(left, sigLineY, left + 175f, sigLineY, p.sigLinePaint)
             p.boldPaint.textSize = 8.4f
             p.boldPaint.textAlign = Paint.Align.LEFT
-            c.drawText("Customer Signature", left, sigLineY + 12f, p.boldPaint)
+            c.drawText(clipText("Customer Signature", p.boldPaint, CONTENT_WIDTH * 0.48f), left, sigLineY + 12f, p.boldPaint)
 
             c.drawLine(right - 205f, sigLineY, right, sigLineY, p.sigLinePaint)
             p.boldPaint.textAlign = Paint.Align.RIGHT
-            c.drawText("Authorised Signature, ${WorkshopInfo.NAME}", right, sigLineY + 12f, p.boldPaint)
+            c.drawText(clipText("Authorised Signature, ${WorkshopInfo.NAME}", p.boldPaint, CONTENT_WIDTH * 0.48f), right, sigLineY + 12f, p.boldPaint)
         }
         writer.y += sigBlockH
 
@@ -2039,7 +2063,20 @@ object A4PrintHelper {
         return """
 <!DOCTYPE html>
 <html lang="en">
-<head><meta charset="UTF-8" /></head>
+<head>
+<meta charset="UTF-8" />
+<style>
+@page { size: A4; margin: 10mm; }
+body { font-family: sans-serif; font-size: 11px; color: #13151B; margin: 0; padding: 0; }
+table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-bottom: 8px; }
+th, td { border: 1px solid #C8CDD8; padding: 4px 6px; word-break: break-word; overflow-wrap: anywhere; }
+.center { text-align: center; }
+.right { text-align: right; }
+.sub-label { font-weight: bold; margin: 6px 0 3px; font-size: 11px; }
+.insurance-block { border: 1px solid #C8CDD8; padding: 6px; margin-bottom: 8px; }
+.logo-img { max-height: 44px; width: auto; }
+</style>
+</head>
 <body>
   <div>GSTIN: ${escapeHtml(WorkshopInfo.GSTIN)}</div>
   $logoImgHtml

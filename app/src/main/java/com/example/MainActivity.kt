@@ -64,6 +64,7 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -213,7 +214,7 @@ fun RepairOrdersAppRoot() {
     var showStartupSplash by remember { mutableStateOf(true) }
 
     LaunchedEffect(Unit) {
-        val minSplashJob = launch { delay(380) }
+        val minSplashJob = launch { delay(200) }
         val offline = withTimeoutOrNull(500L) {
             prefs.offlineModeSelected.first()
         } ?: false
@@ -251,7 +252,7 @@ fun RepairOrdersAppRoot() {
                 AnimatedContent(
                     targetState = rootKey,
                     transitionSpec = {
-                        fadeIn(tween(220)) togetherWith fadeOut(tween(160))
+                        fadeIn(tween(180)) togetherWith fadeOut(tween(160))
                     },
                     label = "rootAuthTransition"
                 ) { targetRoot ->
@@ -286,6 +287,7 @@ fun RepairOrdersAppRoot() {
                                 )
                                 RepairOrdersAppShell(
                                     viewModel = vm,
+                                    prefs = prefs,
                                     isDarkMode = isDark,
                                     isCloudSignedIn = true,
                                     userEmail = activeUser.email,
@@ -329,6 +331,7 @@ fun RepairOrdersAppRoot() {
                                 )
                                 RepairOrdersAppShell(
                                     viewModel = vm,
+                                    prefs = prefs,
                                     isDarkMode = isDark,
                                     isCloudSignedIn = false,
                                     userEmail = null,
@@ -388,7 +391,7 @@ fun RepairOrdersAppRoot() {
             ) {
                 val reveal = remember { Animatable(0f) }
                 LaunchedEffect(Unit) {
-                    reveal.animateTo(1f, animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing))
+                    reveal.animateTo(1f, animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing))
                 }
                 Box(
                     contentAlignment = Alignment.Center,
@@ -453,6 +456,7 @@ private data class PrintPreviewTarget(
 @Composable
 private fun RepairOrdersAppShell(
     viewModel: OrdersViewModel,
+    prefs: WorkshopPreferences,
     isDarkMode: Boolean,
     isCloudSignedIn: Boolean,
     userEmail: String?,
@@ -473,6 +477,13 @@ private fun RepairOrdersAppShell(
         viewModel.lowStockMaterials.map { it.size }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = 0)
     val feedbackEvent by viewModel.feedbackEvent.collectAsStateWithLifecycle()
+    val ordersTipDismissed by prefs.ordersTipDismissed.collectAsStateWithLifecycle(initialValue = true)
+    val onDismissTipBanner = remember(prefs, scope) {
+        {
+            scope.launch { prefs.setOrdersTipDismissed(true) }
+            Unit
+        }
+    }
 
     val activeOrderKey by remember(viewModel) {
         viewModel.activeOrderDraft.map { it?.id }.distinctUntilChanged()
@@ -490,11 +501,12 @@ private fun RepairOrdersAppShell(
         selectedTab = MainTab.ORDERS
     }
 
-    // 4-second auto-dismiss snackbar with optional Undo action
+    // Auto-dismiss snackbar with optional Undo action or dual save actions
     LaunchedEffect(feedbackEvent?.id) {
         val event = feedbackEvent ?: return@LaunchedEffect
         snackbarHostState.currentSnackbarData?.dismiss()
-        val actionResult = withTimeoutOrNull(4000L) {
+        val dismissDelayMs = if (event.savedNewOrderId != null) 4500L else 4000L
+        val actionResult = withTimeoutOrNull(dismissDelayMs) {
             snackbarHostState.showSnackbar(
                 message = event.text,
                 actionLabel = if (event.undoPayload != null) "Undo" else null,
@@ -667,7 +679,45 @@ private fun RepairOrdersAppShell(
                     }
                 }
             },
-            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+            snackbarHost = {
+                SnackbarHost(hostState = snackbarHostState) { data ->
+                    val savedId = feedbackEvent?.savedNewOrderId
+                    if (savedId != null) {
+                        Snackbar(
+                            modifier = Modifier.padding(8.dp),
+                            action = {
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    TextButton(
+                                        onClick = {
+                                            data.dismiss()
+                                            viewModel.clearFeedbackEvent()
+                                            printPreviewTarget = PrintPreviewTarget(orderId = savedId)
+                                        }
+                                    ) {
+                                        Text("Print Receipt", color = WorkshopYellow, fontWeight = FontWeight.Bold)
+                                    }
+                                    TextButton(
+                                        onClick = {
+                                            data.dismiss()
+                                            viewModel.clearFeedbackEvent()
+                                            viewModel.openExistingOrderById(
+                                                savedId,
+                                                com.example.viewmodel.OrderDetailTab.WORK
+                                            )
+                                        }
+                                    ) {
+                                        Text("Add Work", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
+                            }
+                        ) {
+                            Text(data.visuals.message)
+                        }
+                    } else {
+                        Snackbar(snackbarData = data)
+                    }
+                }
+            },
             containerColor = MaterialTheme.colorScheme.background
         ) { innerPadding ->
             val notifySnackbar: (String) -> Unit = remember(viewModel) {
@@ -827,6 +877,8 @@ private fun RepairOrdersAppShell(
                                 onImportBackup = onImportBackupCallback,
                                 onNotifyMessage = notifySnackbar,
                                 selectedOrderIdForHighlight = splitKey,
+                                showTipBanner = !ordersTipDismissed,
+                                onDismissTipBanner = onDismissTipBanner,
                                 modifier = Modifier
                                     .weight(0.36f)
                                     .fillMaxHeight()
@@ -854,10 +906,10 @@ private fun RepairOrdersAppShell(
                             contentKey = { it },
                             transitionSpec = {
                                 if (targetState) {
-                                    (slideInHorizontally(animationSpec = tween(220)) { it / 4 } + fadeIn(tween(220)))
+                                    (slideInHorizontally(animationSpec = tween(180)) { it / 4 } + fadeIn(tween(180)))
                                         .togetherWith(slideOutHorizontally(animationSpec = tween(180)) { -it / 6 } + fadeOut(tween(180)))
                                 } else {
-                                    (slideInHorizontally(animationSpec = tween(220)) { -it / 6 } + fadeIn(tween(220)))
+                                    (slideInHorizontally(animationSpec = tween(180)) { -it / 6 } + fadeIn(tween(180)))
                                         .togetherWith(slideOutHorizontally(animationSpec = tween(180)) { it / 4 } + fadeOut(tween(180)))
                                 }
                             },
@@ -876,6 +928,8 @@ private fun RepairOrdersAppShell(
                                             onExportCsv = onExportCsvCallback,
                                             onImportBackup = onImportBackupCallback,
                                             onNotifyMessage = notifySnackbar,
+                                            showTipBanner = !ordersTipDismissed,
+                                            onDismissTipBanner = onDismissTipBanner,
                                             modifier = Modifier.fillMaxSize()
                                         )
                                     }
@@ -953,6 +1007,8 @@ private fun OrdersTabHost(
     onImportBackup: () -> Unit,
     onNotifyMessage: (String) -> Unit,
     selectedOrderIdForHighlight: String? = null,
+    showTipBanner: Boolean = false,
+    onDismissTipBanner: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val ordersFeedState by viewModel.ordersFeedState.collectAsStateWithLifecycle()
@@ -978,6 +1034,8 @@ private fun OrdersTabHost(
         onImportBackup = onImportBackup,
         onNotifyMessage = onNotifyMessage,
         selectedOrderIdForHighlight = selectedOrderIdForHighlight,
+        showTipBanner = showTipBanner,
+        onDismissTipBanner = onDismissTipBanner,
         modifier = modifier
     )
 }

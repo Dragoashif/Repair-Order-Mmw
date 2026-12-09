@@ -7,11 +7,6 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -20,6 +15,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -89,13 +85,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -109,8 +107,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.credentials.CredentialManager
 import com.example.R
 import com.example.auth.onGoogleSignInClicked
@@ -161,9 +161,14 @@ val StaticWorkshopAccentBrush = Brush.horizontalGradient(
 
 private val BadgeRadius9 = RoundedCornerShape(9.dp)
 private val BadgeRadius8 = RoundedCornerShape(8.dp)
-private val SectionCardRadius = RoundedCornerShape(12.dp)
+private val BadgeRadius7 = RoundedCornerShape(7.dp)
+private val BadgeRadius6 = RoundedCornerShape(6.dp)
+private val BadgeRadius4 = RoundedCornerShape(4.dp)
+private val SectionCardRadius = RoundedCornerShape(10.dp)
+private val SectionCardHeaderRadius = RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp)
 private val AccentPillRadius = RoundedCornerShape(3.dp)
 private val FastFieldRadius = RoundedCornerShape(9.dp)
+private val HardwareBadgeRadius = RoundedCornerShape(10.dp)
 
 fun Modifier.animatedWorkshopAccentStripe(): Modifier = this.background(StaticWorkshopAccentBrush)
 
@@ -180,13 +185,16 @@ fun AnimatedWorkshopAccentBar(modifier: Modifier = Modifier) {
 /**
  * Lightweight static dark header gradient (zero radial shader allocation or per-frame overdraw).
  */
-fun Modifier.animatedDarkHeaderGlow(): Modifier = this.background(DarkHeaderBrush)
+fun Modifier.animatedDarkHeaderGlow(shape: Shape = RectangleShape): Modifier =
+    this.background(DarkHeaderBrush, shape)
 
 @Composable
 fun PulsingLiveDot(
     color: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    backdrop: Color = HeaderSlateBottom
 ) {
+    val haloColor = color.copy(alpha = 0.28f).compositeOver(backdrop)
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier.size(10.dp)
@@ -194,7 +202,7 @@ fun PulsingLiveDot(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(color.copy(alpha = 0.28f), CircleShape)
+                .background(haloColor, CircleShape)
         )
         Box(
             modifier = Modifier
@@ -236,19 +244,6 @@ fun WorkshopBrandHeader(
     onAccountAction: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val syncAlpha = if (syncStatus == SyncIndicatorState.SYNCING) {
-        val syncTransition = rememberInfiniteTransition(label = "syncPulse")
-        syncTransition.animateFloat(
-            initialValue = 0.58f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 700, easing = LinearEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "syncAlpha"
-        )
-    } else null
-
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -267,7 +262,6 @@ fun WorkshopBrandHeader(
                     .sizeIn(minWidth = 28.dp, maxWidth = 36.dp, minHeight = 28.dp, maxHeight = 36.dp)
                     .height(32.dp)
                     .aspectRatio(1f)
-                    .clip(BadgeRadius8)
                     .background(Color(0xFF0A0C10), BadgeRadius8)
                     .border(1.dp, Color(0xFF33394A), BadgeRadius8)
                     .padding(2.dp)
@@ -280,19 +274,27 @@ fun WorkshopBrandHeader(
 
             Spacer(modifier = Modifier.width(8.dp))
 
-            Text(
-                text = "Repair Order",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.weight(1f)
-            )
+            ) {
+                Text(
+                    text = "Repair Order",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                HeaderMark()
+            }
 
             val (syncBg, syncBorder, syncTint) = when (syncStatus) {
                 SyncIndicatorState.SYNCED -> Triple(Color(0xFF153820), Color(0xFF66BB6A), Color(0xFF81C784))
                 SyncIndicatorState.SYNCING -> Triple(Color(0xFF19304A), Color(0xFF64B5F6), Color(0xFF90CAF9))
                 SyncIndicatorState.OFFLINE_QUEUE -> Triple(Color(0xFF3A2812), WorkshopOrangeAccent, WorkshopYellow)
-                SyncIndicatorState.LOCAL_ONLY -> Triple(Color(0xFF282D3B), WorkshopYellow.copy(alpha = 0.75f), WorkshopYellow)
+                SyncIndicatorState.LOCAL_ONLY -> Triple(Color(0xFF282D3B), Color(0xFFC2950A), WorkshopYellow)
             }
             val syncIcon = when (syncStatus) {
                 SyncIndicatorState.SYNCED -> Icons.Default.CloudDone
@@ -311,10 +313,6 @@ fun WorkshopBrandHeader(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(38.dp)
-                    .graphicsLayer {
-                        alpha = syncAlpha?.value ?: 1f
-                    }
-                    .clip(CircleShape)
                     .background(syncBg, CircleShape)
                     .border(1.dp, syncBorder, CircleShape)
                     .clickable { onAccountAction() }
@@ -351,20 +349,8 @@ fun WorkshopBrandHeader(
 
 @Composable
 fun OrdersLoadingSkeleton(modifier: Modifier = Modifier) {
-    val skeletonTransition = rememberInfiniteTransition(label = "skeletonPulse")
-    val shimmerAlpha = skeletonTransition.animateFloat(
-        initialValue = 0.48f,
-        targetValue = 0.9f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 750, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "shimmerAlpha"
-    )
     val baseColor = MaterialTheme.colorScheme.surfaceVariant
-    val shimmerModifier = Modifier.graphicsLayer {
-        alpha = shimmerAlpha.value
-    }
+    val skeletonTrackerShape = RoundedCornerShape(10.dp)
 
     Column(
         modifier = modifier
@@ -376,9 +362,8 @@ fun OrdersLoadingSkeleton(modifier: Modifier = Modifier) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(HeaderSlateBottom)
-                .border(1.dp, Color(0xFF33394A), RoundedCornerShape(10.dp))
+                .background(HeaderSlateBottom, skeletonTrackerShape)
+                .border(1.dp, Color(0xFF33394A), skeletonTrackerShape)
         ) {
             Box(
                 modifier = Modifier
@@ -410,9 +395,7 @@ fun OrdersLoadingSkeleton(modifier: Modifier = Modifier) {
                         modifier = Modifier
                             .width(68.dp)
                             .height(14.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .then(shimmerModifier)
-                            .background(Color(0xFF2D3342))
+                            .background(Color(0xFF2D3342), BadgeRadius4)
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -421,9 +404,7 @@ fun OrdersLoadingSkeleton(modifier: Modifier = Modifier) {
                             modifier = Modifier
                                 .weight(1f)
                                 .height(34.dp)
-                                .clip(BadgeRadius8)
-                                .then(shimmerModifier)
-                                .background(Color(0xFF232836))
+                                .background(Color(0xFF232836), BadgeRadius8)
                         )
                     }
                 }
@@ -437,9 +418,7 @@ fun OrdersLoadingSkeleton(modifier: Modifier = Modifier) {
                     modifier = Modifier
                         .weight(1f)
                         .height(30.dp)
-                        .clip(BadgeRadius8)
-                        .then(shimmerModifier)
-                        .background(baseColor)
+                        .background(baseColor, BadgeRadius8)
                 )
             }
         }
@@ -449,9 +428,8 @@ fun OrdersLoadingSkeleton(modifier: Modifier = Modifier) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(11.dp))
-                    .background(MaterialTheme.colorScheme.surface)
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(11.dp))
+                    .background(MaterialTheme.colorScheme.surface, SectionCardRadius)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, SectionCardRadius)
             ) {
                 Box(
                     modifier = Modifier
@@ -460,9 +438,7 @@ fun OrdersLoadingSkeleton(modifier: Modifier = Modifier) {
                         .background(StaticWorkshopAccentBrush)
                 )
                 Column(
-                    modifier = Modifier
-                        .padding(10.dp)
-                        .then(shimmerModifier),
+                    modifier = Modifier.padding(10.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Row(
@@ -474,38 +450,33 @@ fun OrdersLoadingSkeleton(modifier: Modifier = Modifier) {
                             modifier = Modifier
                                 .width(142.dp)
                                 .height(16.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(baseColor)
+                                .background(baseColor, BadgeRadius4)
                         )
                         Box(
                             modifier = Modifier
                                 .width(64.dp)
                                 .height(20.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(baseColor)
+                                .background(baseColor, BadgeRadius6)
                         )
                     }
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(0.72f)
                             .height(13.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(baseColor)
+                            .background(baseColor, BadgeRadius4)
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Box(
                             modifier = Modifier
                                 .width(84.dp)
                                 .height(24.dp)
-                                .clip(RoundedCornerShape(7.dp))
-                                .background(baseColor)
+                                .background(baseColor, BadgeRadius7)
                         )
                         Box(
                             modifier = Modifier
                                 .width(72.dp)
                                 .height(24.dp)
-                                .clip(RoundedCornerShape(7.dp))
-                                .background(baseColor)
+                                .background(baseColor, BadgeRadius7)
                         )
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -517,15 +488,13 @@ fun OrdersLoadingSkeleton(modifier: Modifier = Modifier) {
                             modifier = Modifier
                                 .width(92.dp)
                                 .height(14.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(baseColor)
+                                .background(baseColor, BadgeRadius4)
                         )
                         Box(
                             modifier = Modifier
                                 .width(76.dp)
                                 .height(14.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(baseColor)
+                                .background(baseColor, BadgeRadius4)
                         )
                     }
                 }
@@ -582,7 +551,10 @@ fun StreamlinedSearchBar(
                 Text(
                     text = placeholder,
                     fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             BasicTextField(
@@ -686,7 +658,7 @@ fun WorkshopFastOutlinedField(
                     Text(
                         text = placeholder,
                         fontSize = 13.5.sp,
-                        color = colors.onSurfaceVariant.copy(alpha = 0.72f)
+                        color = colors.onSurfaceVariant.copy(alpha = 0.72f).compositeOver(colors.surface)
                     )
                 }
                 BasicTextField(
@@ -717,7 +689,6 @@ fun WorkshopFastOutlinedField(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .size(28.dp)
-                        .clip(CircleShape)
                         .clickable { onValueChange("") }
                 ) {
                     Icon(
@@ -806,7 +777,6 @@ fun WorkshopDropdownField(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 42.dp)
-                    .clip(FastFieldRadius)
                     .background(colors.surface, FastFieldRadius)
                     .border(if (expanded) 1.5.dp else 1.dp, if (expanded) colors.primary else colors.outline, FastFieldRadius)
                     .clickable { expanded = !expanded }
@@ -817,6 +787,8 @@ fun WorkshopDropdownField(
                     text = displayText,
                     fontSize = 13.5.sp,
                     color = if (selectedValue.isBlank()) colors.onSurfaceVariant else colors.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
                 Icon(
@@ -886,7 +858,6 @@ fun DateFieldWithPicker(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(28.dp)
-                    .clip(CircleShape)
                     .clickable { showPicker = true }
             ) {
                 Icon(
@@ -947,15 +918,15 @@ fun WorkStatusBadge(
         WorkStatus.DELIVERED -> if (isDark) Color(0xFF13151B) to WorkshopYellow else WorkshopBlack to WorkshopYellow
     }
 
+    val opaqueBorder = fg.copy(alpha = 0.35f).compositeOver(bg)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .let { base ->
                 if (onClick != null) {
                     base
-                        .clip(BadgeRadius9)
-                        .background(bg)
-                        .border(1.dp, fg.copy(alpha = 0.35f), BadgeRadius9)
+                        .background(bg, BadgeRadius9)
+                        .border(1.dp, opaqueBorder, BadgeRadius9)
                         .clickable { onClick() }
                 } else {
                     base.background(bg, BadgeRadius9)
@@ -967,7 +938,10 @@ fun WorkStatusBadge(
             text = status.ifBlank { WorkStatus.ESTIMATE_GIVEN.label },
             color = fg,
             fontSize = 12.sp,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
         )
         if (onClick != null) {
             Spacer(modifier = Modifier.width(3.dp))
@@ -1060,64 +1034,73 @@ fun TaskProgressPillSwitcher(
     val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
     val outlineVariant = MaterialTheme.colorScheme.outlineVariant
 
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(5.dp)
-    ) {
-        TaskProgressStatus.entries.forEach { item ->
-            val selected = item == current
-            val (selBg, selFg, icon) = when (item) {
-                TaskProgressStatus.PENDING -> Triple(
-                    if (isDark) StatusAmberBgDark else StatusAmberBgLight,
-                    if (isDark) StatusAmberTextDark else StatusAmberTextLight,
-                    Icons.Default.HourglassTop
-                )
-                TaskProgressStatus.IN_PROGRESS -> Triple(
-                    if (isDark) StatusOrangeBgDark else StatusOrangeBgLight,
-                    if (isDark) StatusOrangeTextDark else StatusOrangeTextLight,
-                    Icons.Default.Build
-                )
-                TaskProgressStatus.COMPLETED -> Triple(
-                    if (isDark) StatusGreenBgDark else StatusGreenBgLight,
-                    if (isDark) StatusGreenDark else StatusGreenLight,
-                    Icons.Default.CheckCircle
-                )
-            }
-
-            val bgColor = if (selected) selBg else surfaceColor
-            val fgColor = if (selected) selFg else onSurfaceVariant
-
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 38.dp)
-                    .clip(BadgeRadius9)
-                    .background(bgColor)
-                    .border(
-                        width = if (selected) 1.5.dp else 1.dp,
-                        color = if (selected) fgColor.copy(alpha = 0.65f) else outlineVariant,
-                        shape = BadgeRadius9
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val compactMode = maxWidth < 400.dp
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(if (compactMode) 4.dp else 5.dp)
+        ) {
+            TaskProgressStatus.entries.forEach { item ->
+                val selected = item == current
+                val (selBg, selFg, icon) = when (item) {
+                    TaskProgressStatus.PENDING -> Triple(
+                        if (isDark) StatusAmberBgDark else StatusAmberBgLight,
+                        if (isDark) StatusAmberTextDark else StatusAmberTextLight,
+                        Icons.Default.HourglassTop
                     )
-                    .clickable { onStatusChange(item.label) }
-                    .padding(horizontal = 4.dp, vertical = 5.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = fgColor,
-                    modifier = Modifier.size(12.dp)
-                )
-                Spacer(modifier = Modifier.width(3.dp))
-                Text(
-                    text = item.label,
-                    fontSize = 10.5.sp,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                    color = fgColor,
-                    textAlign = TextAlign.Center,
-                    lineHeight = 13.sp
-                )
+                    TaskProgressStatus.IN_PROGRESS -> Triple(
+                        if (isDark) StatusOrangeBgDark else StatusOrangeBgLight,
+                        if (isDark) StatusOrangeTextDark else StatusOrangeTextLight,
+                        Icons.Default.Build
+                    )
+                    TaskProgressStatus.COMPLETED -> Triple(
+                        if (isDark) StatusGreenBgDark else StatusGreenBgLight,
+                        if (isDark) StatusGreenDark else StatusGreenLight,
+                        Icons.Default.CheckCircle
+                    )
+                }
+
+                val bgColor = if (selected) selBg else surfaceColor
+                val fgColor = if (selected) selFg else onSurfaceVariant
+                val borderColor = if (selected) fgColor.copy(alpha = 0.65f).compositeOver(bgColor) else outlineVariant
+                val showLabel = selected || !compactMode
+
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 38.dp)
+                        .background(bgColor, BadgeRadius9)
+                        .border(
+                            width = if (selected) 1.5.dp else 1.dp,
+                            color = borderColor,
+                            shape = BadgeRadius9
+                        )
+                        .clickable { onStatusChange(item.label) }
+                        .padding(horizontal = 4.dp, vertical = 5.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = if (showLabel) null else item.label,
+                        tint = fgColor,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    if (showLabel) {
+                        Spacer(modifier = Modifier.width(2.dp))
+                        Text(
+                            text = item.label,
+                            fontSize = 10.5.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            color = fgColor,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            lineHeight = 13.sp
+                        )
+                    }
+                }
             }
         }
     }
@@ -1149,14 +1132,13 @@ fun SectionCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(SectionCardRadius)
-            .background(MaterialTheme.colorScheme.surface)
+            .background(MaterialTheme.colorScheme.surface, SectionCardRadius)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, SectionCardRadius)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(headerBrush)
+                .background(headerBrush, SectionCardHeaderRadius)
                 .padding(horizontal = 11.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
@@ -1175,25 +1157,31 @@ fun SectionCard(
                         )
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = title,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                     if (!subtitle.isNullOrBlank()) {
                         Text(
                             text = subtitle,
                             fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
             }
             if (headerAction != null) {
                 Spacer(modifier = Modifier.width(6.dp))
-                headerAction()
+                Box(modifier = Modifier.wrapContentWidth()) {
+                    headerAction()
+                }
             }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -1265,11 +1253,14 @@ fun AuthScreen(
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    // Single fluid login entrance animation
+    // Single crisp login entrance animation (<= 200ms)
     val entrance = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        entrance.animateTo(1f, animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing))
+        entrance.animateTo(1f, animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing))
     }
+
+    val authCardShape = remember { RoundedCornerShape(18.dp) }
+    val authBannerShape = remember { RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp) }
 
     Box(
         modifier = modifier
@@ -1286,26 +1277,26 @@ fun AuthScreen(
                 .graphicsLayer {
                     val t = entrance.value
                     alpha = t
-                    translationY = (1f - t) * 18f
+                    translationY = (1f - t) * 14f
                 }
-                .clip(RoundedCornerShape(18.dp))
-                .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(18.dp))
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(18.dp)),
+                .background(MaterialTheme.colorScheme.surface, authCardShape)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, authCardShape),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-                Box(
-                    contentAlignment = Alignment.Center,
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(HeaderSlateBottom)
-                        .padding(horizontal = 24.dp, vertical = 20.dp)
+                        .background(HeaderSlateBottom, authBannerShape)
+                        .padding(horizontal = 20.dp, vertical = 14.dp)
                 ) {
-                    StartupLogoImage(
-                        contentDescription = "Repair Order logo",
-                        modifier = Modifier
-                            .fillMaxWidth(0.42f)
-                            .widthIn(min = 104.dp, max = 160.dp)
-                            .aspectRatio(1f)
+                    WorkshopBannerArt(modifier = Modifier.fillMaxWidth())
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Your workshop, organised.",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = WorkshopYellow
                     )
                 }
 
@@ -1446,16 +1437,16 @@ fun MaterialHardwareVectorBadge(
         MaterialSizeKind.LOCK_NO_SIZE -> Triple(R.drawable.ic_vector_lock_clip, Color(0xFF42A5F5), "Push Lock & Padlock")
         MaterialSizeKind.CUSTOM -> Triple(R.drawable.ic_vector_consumable, MaterialTheme.colorScheme.primary, "Workshop Material")
     }
-    val borderAccent = if (isLowStock) WorkshopRed else tintAccent.copy(alpha = 0.45f)
-    val bgColor = if (isLowStock) WorkshopRed.copy(alpha = 0.14f) else tintAccent.copy(alpha = 0.12f)
+    val surfaceBg = MaterialTheme.colorScheme.surface
+    val borderAccent = if (isLowStock) WorkshopRed else tintAccent.copy(alpha = 0.45f).compositeOver(surfaceBg)
+    val bgColor = if (isLowStock) WorkshopRed.copy(alpha = 0.14f).compositeOver(surfaceBg) else tintAccent.copy(alpha = 0.12f).compositeOver(surfaceBg)
 
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .size(38.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(bgColor, RoundedCornerShape(10.dp))
-            .border(1.dp, borderAccent, RoundedCornerShape(10.dp))
+            .background(bgColor, HardwareBadgeRadius)
+            .border(1.dp, borderAccent, HardwareBadgeRadius)
             .padding(6.dp)
     ) {
         Image(
@@ -1472,7 +1463,8 @@ fun WorkshopEmptyStateView(
     title: String,
     subtitle: String,
     modifier: Modifier = Modifier,
-    drawableRes: Int = R.drawable.ic_vector_workshop_hero,
+    drawableRes: Int? = null,
+    art: (@Composable () -> Unit)? = null,
     action: @Composable (() -> Unit)? = null
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -1483,6 +1475,7 @@ fun WorkshopEmptyStateView(
         contentAlignment = Alignment.Center
     ) {
         val emptyCardShape = remember { RoundedCornerShape(18.dp) }
+        val artContainerShape = remember { RoundedCornerShape(16.dp) }
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -1497,19 +1490,23 @@ fun WorkshopEmptyStateView(
                 modifier = Modifier
                     .background(
                         if (isDark) Color(0xFF202532) else Color(0xFFF6F7FB),
-                        RoundedCornerShape(16.dp)
+                        artContainerShape
                     )
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, artContainerShape)
                     .padding(horizontal = 16.dp, vertical = 10.dp)
             ) {
-                Image(
-                    painter = painterResource(id = drawableRes),
-                    contentDescription = title,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .width(196.dp)
-                        .height(98.dp)
-                )
+                when {
+                    art != null -> art()
+                    drawableRes != null -> Image(
+                        painter = painterResource(id = drawableRes),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .width(196.dp)
+                            .height(98.dp)
+                    )
+                    else -> EmptyBoxArt()
+                }
             }
             Text(
                 text = title,

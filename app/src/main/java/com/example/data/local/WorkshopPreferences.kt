@@ -33,6 +33,7 @@ class WorkshopPreferences(private val context: Context) {
     private val deletedOrderIdsKey = stringSetPreferencesKey("deleted_order_ids")
     private val pendingUploadIdsKey = stringSetPreferencesKey("pending_upload_order_ids")
     private val deletedMaterialIdsKey = stringSetPreferencesKey("deleted_material_ids")
+    private val ordersTipDismissedKey = booleanPreferencesKey("orders_tip_dismissed")
 
     private val moshi = Moshi.Builder().addLast(KotlinJsonAdapterFactory()).build()
     private val catalogAdapter = moshi.adapter(VendorCatalogState::class.java)
@@ -43,6 +44,10 @@ class WorkshopPreferences(private val context: Context) {
 
     val offlineModeSelected: Flow<Boolean> = context.workshopDataStore.data.map { prefs ->
         prefs[offlineModeKey] ?: false
+    }
+
+    val ordersTipDismissed: Flow<Boolean> = context.workshopDataStore.data.map { prefs ->
+        prefs[ordersTipDismissedKey] ?: false
     }
 
     val vendorCatalog: Flow<VendorCatalogState> = context.workshopDataStore.data.map { prefs ->
@@ -132,6 +137,12 @@ class WorkshopPreferences(private val context: Context) {
     suspend fun setOfflineModeSelected(selected: Boolean) {
         context.workshopDataStore.edit { prefs ->
             prefs[offlineModeKey] = selected
+        }
+    }
+
+    suspend fun setOrdersTipDismissed(dismissed: Boolean) {
+        context.workshopDataStore.edit { prefs ->
+            prefs[ordersTipDismissedKey] = dismissed
         }
     }
 

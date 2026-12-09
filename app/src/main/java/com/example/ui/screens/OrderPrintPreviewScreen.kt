@@ -65,7 +65,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -78,6 +77,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -92,8 +92,10 @@ import com.example.domain.calculator.formatInr
 import com.example.domain.calculator.formatQty
 import com.example.domain.calculator.todayDateString
 import com.example.print.A4PrintHelper
+import com.example.ui.components.EmptyBoxArt
 import com.example.ui.components.OrdersLoadingSkeleton
 import com.example.ui.components.launchWhatsAppCustomer
+import com.example.ui.theme.Dimens
 import com.example.ui.theme.LightBackground
 import com.example.ui.theme.LightBackgroundBottom
 import com.example.ui.theme.WorkshopBlack
@@ -102,6 +104,11 @@ import com.example.ui.theme.WorkshopPitchBlack
 import com.example.ui.theme.WorkshopRed
 import com.example.ui.theme.WorkshopYellow
 import com.example.viewmodel.OrdersUiState
+
+private val DarkPreviewPageBrush = Brush.verticalGradient(listOf(WorkshopPitchBlack, Color(0xFF141822)))
+private val LightPreviewPageBrush = Brush.verticalGradient(listOf(LightBackground, LightBackgroundBottom))
+private val PrintPreviewActionBrush = Brush.horizontalGradient(listOf(WorkshopRed, WorkshopOrangeAccent))
+private val ReceiptDividerAccentBrush = Brush.horizontalGradient(listOf(WorkshopRed, WorkshopOrangeAccent, WorkshopYellow))
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -119,13 +126,7 @@ fun OrderPrintPreviewScreen(
 ) {
     val context = LocalContext.current
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val pageBrush = remember(isDark) {
-        if (isDark) {
-            Brush.verticalGradient(listOf(WorkshopPitchBlack, Color(0xFF141822)))
-        } else {
-            Brush.verticalGradient(listOf(LightBackground, LightBackgroundBottom))
-        }
-    }
+    val pageBrush = if (isDark) DarkPreviewPageBrush else LightPreviewPageBrush
     val workshopLogoBitmap = remember(context) {
         runCatching {
             BitmapFactory.decodeResource(context.resources, R.drawable.img_workshop_logo)
@@ -170,12 +171,7 @@ fun OrderPrintPreviewScreen(
                             .fillMaxSize()
                             .padding(24.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Print,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(56.dp)
-                        )
+                        EmptyBoxArt()
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
                             text = "No receipts to print yet",
@@ -288,7 +284,7 @@ fun OrderPrintPreviewScreen(
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     val selectedLabel = buildString {
-                                        append(selectedOrder.orderNo.ifBlank { "RO" })
+                                        append(selectedOrder.orderNo.ifBlank { "Order" })
                                         if (selectedOrder.vehicleRegNo.isNotBlank()) {
                                             append(" • ${selectedOrder.vehicleRegNo}")
                                         }
@@ -323,7 +319,7 @@ fun OrderPrintPreviewScreen(
                                                     text = {
                                                         Column {
                                                             Text(
-                                                                text = "${ord.orderNo.ifBlank { "RO" }} • ${ord.vehicleRegNo.ifBlank { "No Reg. No." }}",
+                                                                text = "${ord.orderNo.ifBlank { "Order" }} • ${ord.vehicleRegNo.ifBlank { "No Reg. No." }}",
                                                                 fontSize = 14.sp,
                                                                 fontWeight = FontWeight.Bold
                                                             )
@@ -393,10 +389,7 @@ fun OrderPrintPreviewScreen(
                                                 scaleX = printScale
                                                 scaleY = printScale
                                             }
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(
-                                                Brush.horizontalGradient(listOf(WorkshopRed, WorkshopOrangeAccent))
-                                            )
+                                            .background(PrintPreviewActionBrush, RoundedCornerShape(10.dp))
                                             .clickable(interactionSource = printInteraction, indication = null) {
                                                 A4PrintHelper.printPaymentReceipt(
                                                     context = context,
@@ -421,7 +414,9 @@ fun OrderPrintPreviewScreen(
                                                 fontSize = 14.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = Color.White,
-                                                maxLines = 1
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
                                     }
@@ -461,7 +456,14 @@ fun OrderPrintPreviewScreen(
                                             modifier = Modifier.size(18.dp)
                                         )
                                         Spacer(modifier = Modifier.width(4.dp))
-                                        Text("Edit", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            text = "Edit",
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
                                 }
                             }
@@ -623,9 +625,8 @@ private fun PaymentReceiptPreviewSheet(
     Surface(
         color = Color.White,
         contentColor = Color(0xFF13151B),
-        shape = RoundedCornerShape(12.dp),
+        shape = Dimens.CardShape,
         border = BorderStroke(1.dp, Color(0xFFD5D9E2)),
-        shadowElevation = 4.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -640,7 +641,7 @@ private fun PaymentReceiptPreviewSheet(
                 verticalAlignment = Alignment.Top
             ) {
                 Column {
-                    Text("GSTIN", fontSize = 9.sp, color = Color(0xFF5F6368))
+                    Text("GSTIN", fontSize = 10.sp, color = Color(0xFF5F6368))
                     Text(WorkshopInfo.GSTIN, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF13151B))
                 }
                 Column(horizontalAlignment = Alignment.End) {
@@ -707,9 +708,7 @@ private fun PaymentReceiptPreviewSheet(
                     modifier = Modifier
                         .weight(1f)
                         .height(2.5.dp)
-                        .background(
-                            Brush.horizontalGradient(listOf(WorkshopRed, WorkshopOrangeAccent, WorkshopYellow))
-                        )
+                        .background(ReceiptDividerAccentBrush)
                 )
                 Surface(
                     color = Color(0xFFF3F4F6),
@@ -718,9 +717,12 @@ private fun PaymentReceiptPreviewSheet(
                 ) {
                     Text(
                         text = statusBadge,
-                        fontSize = 9.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF13151B),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }

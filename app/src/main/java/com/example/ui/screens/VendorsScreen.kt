@@ -12,17 +12,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.Image
 import androidx.compose.material.icons.Icons
@@ -44,29 +42,25 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -76,6 +70,7 @@ import com.example.domain.calculator.sanitizeIndianPhoneInput
 import com.example.model.VendorCatalogState
 import com.example.model.VendorProfile
 import com.example.model.VendorSummary
+import com.example.ui.components.EmptyBoxArt
 import com.example.ui.components.OrdersLoadingSkeleton
 import com.example.ui.components.PulsingLiveDot
 import com.example.ui.components.StaticWorkshopAccentBrush
@@ -84,11 +79,8 @@ import com.example.ui.components.WorkshopEmptyStateView
 import com.example.ui.components.WorkshopTextField
 import com.example.ui.components.animatedDarkHeaderGlow
 import com.example.ui.components.launchDialCustomer
-import com.example.ui.theme.HeaderSlateBottom
-import com.example.ui.theme.LightBackground
-import com.example.ui.theme.LightBackgroundBottom
+import com.example.ui.theme.Dimens
 import com.example.ui.theme.WorkshopOrangeAccent
-import com.example.ui.theme.WorkshopPitchBlack
 import com.example.ui.theme.WorkshopRed
 import com.example.ui.theme.WorkshopYellow
 import com.example.viewmodel.OrdersUiState
@@ -97,7 +89,7 @@ import java.util.Locale
 private val VendorPrimaryActionBrush = Brush.horizontalGradient(
     listOf(WorkshopRed, WorkshopOrangeAccent)
 )
-private val VendorCardShape = RoundedCornerShape(14.dp)
+private val VendorCardShape = Dimens.CardShape
 private val VendorSubItemShape = RoundedCornerShape(10.dp)
 private val VendorActionShape = RoundedCornerShape(9.dp)
 private val VendorPillShape = RoundedCornerShape(8.dp)
@@ -121,9 +113,7 @@ fun VendorsScreen(
     val expandedVendors = remember { mutableStateMapOf<String, Boolean>() }
 
     Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+        modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
         when (val state = ordersState) {
@@ -165,7 +155,7 @@ fun VendorsScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .widthIn(max = 1360.dp)
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                        .padding(horizontal = Dimens.ScreenHorizontalPadding, vertical = 6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     VendorSpendOverviewCard(
@@ -191,8 +181,7 @@ fun VendorsScreen(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .height(40.dp)
-                                .clip(VendorActionShape)
-                                .background(VendorPrimaryActionBrush)
+                                .background(VendorPrimaryActionBrush, VendorActionShape)
                                 .clickable { showAddVendorDialog = true }
                                 .padding(horizontal = 12.dp)
                                 .testTag("add_vendor_profile_button")
@@ -200,7 +189,15 @@ fun VendorsScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Default.Storefront, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
                                 Spacer(modifier = Modifier.width(5.dp))
-                                Text("Add Vendor", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                Text(
+                                    text = "Add Vendor",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                     }
@@ -215,6 +212,7 @@ fun VendorsScreen(
                             WorkshopEmptyStateView(
                                 title = if (searchQuery.isNotBlank()) "No matching vendors found" else "No vendors added yet",
                                 subtitle = "Tap Add Vendor above or enter a shop name on any part inside an order.",
+                                art = { EmptyBoxArt() },
                                 action = if (searchQuery.isNotBlank()) {
                                     {
                                         OutlinedButton(
@@ -232,73 +230,34 @@ fun VendorsScreen(
                             )
                         }
                     } else {
-                        val density = LocalDensity.current
-                        val configScreenWidthDp = LocalConfiguration.current.screenWidthDp
-                        var listWidthPx by remember { mutableIntStateOf(0) }
-                        val listWidthDp = if (listWidthPx > 0) with(density) { listWidthPx.toDp() } else configScreenWidthDp.dp
-                        val columns = if (listWidthDp >= 720.dp) 2 else 1
                         val gridState = rememberLazyGridState()
-                        val listState = rememberLazyListState()
-                        Box(
+                        LazyVerticalGrid(
+                            state = gridState,
+                            columns = GridCells.Adaptive(minSize = 360.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            contentPadding = PaddingValues(bottom = 24.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f)
-                                .onSizeChanged { listWidthPx = it.width }
                         ) {
-                            if (columns > 1) {
-                                LazyVerticalGrid(
-                                    state = gridState,
-                                    columns = GridCells.Fixed(columns),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    contentPadding = PaddingValues(bottom = 24.dp),
-                                    modifier = Modifier.fillMaxSize()
-                                ) {
-                                    gridItems(
-                                        items = filteredSummaries,
-                                        key = { it.vendorName },
-                                        contentType = { "vendor_card" }
-                                    ) { vendor ->
-                                        val isExpanded = expandedVendors[vendor.vendorName]
-                                            ?: (filteredSummaries.size <= 3 && vendor.purchases.size <= 6)
-                                        VendorTrackingCard(
-                                            vendor = vendor,
-                                            isExpanded = isExpanded,
-                                            onToggleExpand = {
-                                                expandedVendors[vendor.vendorName] = !isExpanded
-                                            },
-                                            onRequestDelete = { pendingDeleteVendor = vendor },
-                                            onOpenOrderById = onOpenOrderById,
-                                            onNotifyMessage = onNotifyMessage
-                                        )
-                                    }
-                                }
-                            } else {
-                                LazyColumn(
-                                    state = listState,
-                                    modifier = Modifier.fillMaxSize(),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                                    contentPadding = PaddingValues(bottom = 24.dp)
-                                ) {
-                                    items(
-                                        items = filteredSummaries,
-                                        key = { it.vendorName },
-                                        contentType = { "vendor_card" }
-                                    ) { vendor ->
-                                        val isExpanded = expandedVendors[vendor.vendorName]
-                                            ?: (filteredSummaries.size <= 3 && vendor.purchases.size <= 6)
-                                        VendorTrackingCard(
-                                            vendor = vendor,
-                                            isExpanded = isExpanded,
-                                            onToggleExpand = {
-                                                expandedVendors[vendor.vendorName] = !isExpanded
-                                            },
-                                            onRequestDelete = { pendingDeleteVendor = vendor },
-                                            onOpenOrderById = onOpenOrderById,
-                                            onNotifyMessage = onNotifyMessage
-                                        )
-                                    }
-                                }
+                            gridItems(
+                                items = filteredSummaries,
+                                key = { it.vendorName },
+                                contentType = { "vendor_card" }
+                            ) { vendor ->
+                                val isExpanded = expandedVendors[vendor.vendorName]
+                                    ?: (filteredSummaries.size <= 3 && vendor.purchases.size <= 6)
+                                VendorTrackingCard(
+                                    vendor = vendor,
+                                    isExpanded = isExpanded,
+                                    onToggleExpand = {
+                                        expandedVendors[vendor.vendorName] = !isExpanded
+                                    },
+                                    onRequestDelete = { pendingDeleteVendor = vendor },
+                                    onOpenOrderById = onOpenOrderById,
+                                    onNotifyMessage = onNotifyMessage
+                                )
                             }
                         }
                     }
@@ -360,8 +319,8 @@ private fun VendorSpendOverviewCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(VendorCardShape)
-            .animatedDarkHeaderGlow()
+            .heightIn(min = Dimens.HeaderCardMinHeight)
+            .animatedDarkHeaderGlow(VendorCardShape)
             .border(1.dp, Color(0xFF33394A), VendorCardShape)
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -453,8 +412,7 @@ private fun VendorTrackingCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(VendorCardShape)
-            .background(MaterialTheme.colorScheme.surface)
+            .background(MaterialTheme.colorScheme.surface, VendorCardShape)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, VendorCardShape)
     ) {
         Box(
@@ -476,7 +434,9 @@ private fun VendorTrackingCard(
                         text = vendor.vendorName,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Spacer(modifier = Modifier.height(3.dp))
                     Text(
@@ -544,13 +504,14 @@ private fun VendorTrackingCard(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     } else {
-                        val subBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                        val subBg = MaterialTheme.colorScheme.surfaceVariant
+                            .copy(alpha = 0.45f)
+                            .compositeOver(MaterialTheme.colorScheme.surface)
                         val subBorder = MaterialTheme.colorScheme.outlineVariant
                         vendor.purchases.forEach { item ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(VendorSubItemShape)
                                     .background(subBg, VendorSubItemShape)
                                     .border(1.dp, subBorder, VendorSubItemShape)
                                     .clickable { onOpenOrderById(item.orderId) }
