@@ -49,7 +49,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
@@ -383,7 +382,6 @@ fun OrdersListScreen(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(16.dp)
-                    .graphicsLayer()
                     .testTag("new_order_button")
             ) {
                 Row(
@@ -461,9 +459,7 @@ private fun OrdersActionHeader(
     val actionContentColor = MaterialTheme.colorScheme.onSurface
 
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .graphicsLayer()
+        modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),

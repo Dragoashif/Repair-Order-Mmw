@@ -49,7 +49,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -154,9 +153,7 @@ fun VendorsScreen(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .graphicsLayer(),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -339,7 +336,6 @@ private fun VendorSpendOverviewCard(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = Dimens.HeaderCardMinHeight)
-            .graphicsLayer()
             .background(HeaderSlateBottom, VendorCardShape)
             .border(1.dp, Color(0xFF33394A), VendorCardShape)
             .padding(12.dp),
@@ -451,7 +447,6 @@ private fun VendorTrackingCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .graphicsLayer()
             .background(MaterialTheme.colorScheme.surface, VendorCardShape)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, VendorCardShape)
     ) {

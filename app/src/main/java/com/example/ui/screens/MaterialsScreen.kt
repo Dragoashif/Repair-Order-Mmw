@@ -74,7 +74,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -269,9 +268,7 @@ fun MaterialsScreen(
         ) {
             // Pinned Search + Categories Manager Bar
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .graphicsLayer(),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -635,7 +632,6 @@ private fun MaterialsOverviewCard(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = Dimens.HeaderCardMinHeight)
-            .graphicsLayer()
             .background(HeaderSlateBottom, MatCardShape)
             .border(1.dp, MatHeaderBorderColor, MatCardShape)
             .padding(11.dp),
@@ -783,7 +779,6 @@ private fun LowStockAlertBanner(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .graphicsLayer()
             .background(bannerBg, MatItemShape)
             .border(1.2.dp, WorkshopOrangeAccent, MatItemShape)
             .padding(10.dp)
@@ -905,7 +900,6 @@ private fun MaterialCatalogCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .graphicsLayer()
             .background(cardSurface, MatItemShape)
             .border(
                 width = if (ui.isLowStock) 1.4.dp else 1.dp,

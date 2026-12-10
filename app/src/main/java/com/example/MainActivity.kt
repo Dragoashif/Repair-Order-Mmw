@@ -44,6 +44,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.outlined.DarkMode
@@ -110,6 +111,8 @@ import com.example.auth.onGoogleSignInClicked
 import com.example.auth.signOutUser
 import com.example.data.local.LocalOrderDatabase
 import com.example.data.local.LocalOrderRepository
+import com.example.data.local.StaffDatabase
+import com.example.data.local.StaffRepository
 import com.example.data.local.ThemePreference
 import com.example.data.local.WorkshopPreferences
 import com.example.data.remote.FirestoreOrderRepository
@@ -123,6 +126,7 @@ import com.example.ui.screens.MaterialsScreen
 import com.example.ui.screens.OrderFormScreen
 import com.example.ui.screens.OrderPrintPreviewScreen
 import com.example.ui.screens.OrdersListScreen
+import com.example.ui.screens.StaffScreen
 import com.example.ui.screens.VendorsScreen
 import com.example.ui.theme.HeaderSlateBottom
 import com.example.ui.theme.RepairOrdersTheme
@@ -131,6 +135,7 @@ import com.example.ui.theme.WorkshopRed
 import com.example.ui.theme.WorkshopYellow
 import com.example.viewmodel.OrdersUiState
 import com.example.viewmodel.OrdersViewModel
+import com.example.viewmodel.StaffViewModel
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -445,7 +450,8 @@ private enum class MainTab(
 ) {
     ORDERS("Orders", Icons.Default.Build, "tab_orders"),
     MATERIALS("Materials", Icons.Default.Inventory2, "tab_materials"),
-    VENDORS("Vendors", Icons.Default.Storefront, "tab_vendors")
+    VENDORS("Vendors", Icons.Default.Storefront, "tab_vendors"),
+    STAFF("Staff", Icons.Default.Group, "tab_staff")
 }
 
 private data class PrintPreviewTarget(
@@ -635,7 +641,7 @@ private fun RepairOrdersAppShell(
             },
             bottomBar = {
                 if (!useNavigationRail && !hasActiveOrder && printPreviewTarget == null && !showPerfTestScreen) {
-                    Column(modifier = Modifier.fillMaxWidth().graphicsLayer()) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
                         androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         NavigationBar(
                             containerColor = MaterialTheme.colorScheme.surface,
@@ -968,6 +974,10 @@ private fun RepairOrdersAppShell(
                                             onNotifyMessage = notifySnackbar
                                         )
                                     }
+
+                                    MainTab.STAFF -> {
+                                        StaffTabHost(onNotifyMessage = notifySnackbar)
+                                    }
                                 }
                             } else {
                                 ActiveOrderFormHost(
@@ -1112,6 +1122,65 @@ private fun VendorsTabHost(
         onSaveVendor = onSaveVendor,
         onDeleteVendor = viewModel::deleteVendor,
         onOpenOrderById = onOpenOrderById,
+        onNotifyMessage = onNotifyMessage
+    )
+}
+
+@Composable
+private fun StaffTabHost(
+    onNotifyMessage: (String) -> Unit
+) {
+    val staffViewModel: StaffViewModel = viewModel(
+        factory = viewModelFactory {
+            initializer {
+                val app = checkNotNull(this[APPLICATION_KEY]) {
+                    "APPLICATION_KEY missing from CreationExtras"
+                }
+                val db = StaffDatabase.getInstance(app)
+                StaffViewModel(StaffRepository(db))
+            }
+        }
+    )
+    val selectedSubTab by staffViewModel.selectedSubTab.collectAsStateWithLifecycle()
+    val todayUiState by staffViewModel.todayUiState.collectAsStateWithLifecycle()
+    val weekUiState by staffViewModel.weekUiState.collectAsStateWithLifecycle()
+    val peopleSummaries by staffViewModel.peopleSummaries.collectAsStateWithLifecycle()
+    val detailUiState by staffViewModel.detailUiState.collectAsStateWithLifecycle()
+    val allStaff by staffViewModel.allStaffMembers.collectAsStateWithLifecycle()
+
+    StaffScreen(
+        selectedSubTab = selectedSubTab,
+        todayUiState = todayUiState,
+        weekUiState = weekUiState,
+        peopleSummaries = peopleSummaries,
+        detailUiState = detailUiState,
+        allStaff = allStaff,
+        onSelectSubTab = staffViewModel::selectSubTab,
+        onShiftDay = staffViewModel::shiftSelectedDay,
+        onSelectDay = staffViewModel::selectEpochDay,
+        onSetAttendance = { staffId, status, epochDay ->
+            staffViewModel.setAttendance(staffId = staffId, status = status, epochDay = epochDay)
+        },
+        onUpdateOvertimeAndNote = { staffId, currentStatus, hours, note ->
+            staffViewModel.updateOvertimeAndNote(
+                staffId = staffId,
+                currentStatus = currentStatus,
+                overtimeHours = hours,
+                note = note
+            )
+        },
+        onMarkAllPresent = staffViewModel::markAllPresentForSelectedDay,
+        onShiftWeek = staffViewModel::shiftSelectedWeek,
+        onOpenDetail = staffViewModel::openPersonDetail,
+        onCloseDetail = staffViewModel::closePersonDetail,
+        onShiftDetailMonth = staffViewModel::shiftDetailMonth,
+        onSaveStaffMember = staffViewModel::saveStaffMember,
+        onDeleteStaffMember = staffViewModel::deleteStaffMemberKeepingHistory,
+        onRecordAdvanceOrRepayment = { staffId, amount, note ->
+            staffViewModel.recordAdvanceOrRepayment(staffId = staffId, amount = amount, note = note)
+        },
+        onDeleteAdvanceEntry = staffViewModel::deleteAdvanceEntry,
+        onBuildWeeklyShareText = staffViewModel::buildWeeklyShareText,
         onNotifyMessage = onNotifyMessage
     )
 }

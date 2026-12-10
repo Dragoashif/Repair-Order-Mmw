@@ -29,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.platform.testTag
@@ -174,7 +173,6 @@ fun WorkshopLiveTrackerCard(
                 .fillMaxWidth()
                 .widthIn(max = 720.dp)
                 .heightIn(min = Dimens.HeaderCardMinHeight)
-                .graphicsLayer()
                 .background(TrackerDarkBg, TrackerCardShape)
                 .border(1.dp, TrackerBorderColor, TrackerCardShape)
                 .padding(horizontal = 8.dp, vertical = 7.dp),

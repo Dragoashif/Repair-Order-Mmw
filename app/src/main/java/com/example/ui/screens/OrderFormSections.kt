@@ -86,7 +86,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -298,8 +297,7 @@ fun LazyListScope.customerAndVehicleItems(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .graphicsLayer()
-                .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
+                    .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
                 .padding(8.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -362,8 +360,7 @@ fun LazyListScope.customerAndVehicleItems(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .graphicsLayer()
-                .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
+                    .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
                 .padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
@@ -421,8 +418,7 @@ fun LazyListScope.customerAndVehicleItems(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .graphicsLayer()
-                    .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
+                            .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
                     .padding(8.dp)
             ) {
@@ -448,8 +444,7 @@ fun LazyListScope.customerAndVehicleItems(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .graphicsLayer()
-                .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
+                    .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
                 .padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
@@ -512,8 +507,7 @@ fun LazyListScope.customerAndVehicleItems(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .graphicsLayer()
-                .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
+                    .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
                 .padding(8.dp)
         ) {
@@ -561,8 +555,7 @@ fun LazyListScope.customerAndVehicleItems(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .graphicsLayer()
-                .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
+                    .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
                 .padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
@@ -678,8 +671,7 @@ fun LazyListScope.customerAndVehicleItems(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .graphicsLayer()
-                .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
+                    .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
                 .padding(8.dp),
             horizontalArrangement = Arrangement.spacedBy(7.dp)
@@ -708,8 +700,7 @@ fun LazyListScope.customerAndVehicleItems(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .graphicsLayer()
-                .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
+                    .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
                 .padding(8.dp),
             horizontalArrangement = Arrangement.spacedBy(7.dp)
@@ -739,8 +730,7 @@ fun LazyListScope.customerAndVehicleItems(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .graphicsLayer()
-                .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
+                    .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
                 .padding(8.dp),
             horizontalArrangement = Arrangement.spacedBy(7.dp)
@@ -804,8 +794,7 @@ fun LazyListScope.insuranceAndSurveyorItems(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .graphicsLayer()
-                .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
+                    .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
                 .padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
@@ -883,8 +872,7 @@ fun LazyListScope.insuranceAndSurveyorItems(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .graphicsLayer()
-                .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
+                    .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
                 .padding(8.dp),
             horizontalArrangement = Arrangement.spacedBy(7.dp)
@@ -914,8 +902,7 @@ fun LazyListScope.insuranceAndSurveyorItems(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .graphicsLayer()
-                .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
+                    .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
                 .padding(8.dp)
         ) {
@@ -939,8 +926,7 @@ fun LazyListScope.insuranceAndSurveyorItems(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .graphicsLayer()
-                .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
+                    .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
                 .padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
@@ -1001,8 +987,7 @@ fun LazyListScope.insuranceAndSurveyorItems(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .graphicsLayer()
-                .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
+                    .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
                 .padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
@@ -1151,8 +1136,7 @@ fun LazyListScope.customerFollowUpItems(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .graphicsLayer()
-                .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
+                    .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
                 .padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
@@ -1248,8 +1232,7 @@ fun LazyListScope.customerFollowUpItems(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .graphicsLayer()
-                .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
+                    .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
                 .padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
@@ -1354,8 +1337,7 @@ fun LazyListScope.customerFollowUpItems(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .graphicsLayer()
-                .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
+                    .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
                 .padding(8.dp)
         ) {
@@ -1454,7 +1436,6 @@ private fun VirtualSectionHeaderBanner(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .graphicsLayer()
             .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
             .padding(horizontal = 11.dp, vertical = 8.dp),
@@ -1638,7 +1619,6 @@ private fun WorkLineCardItem(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .graphicsLayer()
             .bringIntoViewRequester(bringIntoViewRequester)
             .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
@@ -2046,7 +2026,6 @@ private fun AdditionalWorkCardItem(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .graphicsLayer()
             .bringIntoViewRequester(bringIntoViewRequester)
             .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
@@ -2422,7 +2401,6 @@ private fun PartEditorCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .graphicsLayer()
             .bringIntoViewRequester(bringIntoViewRequester)
             .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
@@ -3120,7 +3098,6 @@ private fun PaymentLineCardItem(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .graphicsLayer()
             .bringIntoViewRequester(bringIntoViewRequester)
             .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
@@ -3577,8 +3554,7 @@ fun LazyListScope.orderMaterialsSectionItems(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .graphicsLayer()
-                    .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
+                            .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
                     .border(
                         1.dp,
                         if (includeMaterialsInReceipt) WorkshopRed else MaterialTheme.colorScheme.outlineVariant,
@@ -4035,7 +4011,6 @@ private fun OrderMaterialUsageCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .graphicsLayer()
             .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
             .padding(8.dp),

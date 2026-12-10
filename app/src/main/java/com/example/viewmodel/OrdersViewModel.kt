@@ -1374,8 +1374,19 @@ class OrdersViewModel(
         ): OrdersFeedUiState.Success {
             val mutedColor = if (isDark) DarkOnSurfaceVariant else LightOnSurfaceVariant
             val surfaceColor = if (isDark) DarkOnSurface else LightOnSurface
+            val cardSurfaceColor = if (isDark) WorkshopDarkSurface else LightSurface
+            val surfaceVariantColor = if (isDark) WorkshopDarkSurfaceElevated else LightSurfaceVariant
+            val outlineVariantColor = if (isDark) DarkOutlineVariant else LightOutlineVariant
             val paidColor = if (isDark) StatusGreenDark else StatusGreenLight
             val primaryColor = if (isDark) WorkshopRedBright else WorkshopRed
+
+            val pinnedTagBg = if (isDark) Color(0xFF2E221A) else Color(0xFFFFEDE0)
+            val pinIconActiveBg = if (isDark) Color(0xFF3A271B) else Color(0xFFFFE4CE)
+            val receiptBg = if (isDark) Color(0xFF3E351A) else Color(0xFFFFF1C2)
+            val receiptFg = if (isDark) WorkshopYellow else WorkshopBlack
+            val markPaidBg = if (isDark) Color(0xFF15321C) else Color(0xFFE6F4EA)
+            val noteColor = if (isDark) StatusAmberTextDark else LightOnSurfaceVariant
+            val matWarmBg = if (isDark) Color(0xFF2D211A) else Color(0xFFFFEFE3)
 
             var inProgressOrders = 0
             var pendingWorkOrders = 0
@@ -1466,7 +1477,6 @@ class OrdersViewModel(
                     WorkStatus.READY -> if (isDark) StatusGreenBgDark to StatusGreenDark else StatusGreenBgLight to StatusGreenLight
                     WorkStatus.DELIVERED -> if (isDark) Color(0xFF13151B) to WorkshopYellow else WorkshopBlack to WorkshopYellow
                 }
-                val workStatusBorderColor = workStatusTextColor.copy(alpha = 0.35f).compositeOver(workStatusBgColor)
 
                 val (paymentBgColor, paymentTextColor) = when (totals.paymentStatus) {
                     PaymentStatus.UNPAID -> if (isDark) Color(0xFF4E1616) to Color(0xFFFF8A80) else Color(0xFFFFEBEE) to Color(0xFFB71C1C)
@@ -1540,6 +1550,12 @@ class OrdersViewModel(
                     orderNoDisplay = order.orderNo.ifBlank { "Order" },
                     orderNoCopyValue = order.orderNo,
                     isPinned = order.pinned,
+                    cardSurfaceColor = cardSurfaceColor,
+                    cardBorderColor = if (order.pinned) WorkshopOrangeAccent else outlineVariantColor,
+                    pinnedBgColor = pinnedTagBg,
+                    pinnedTextColor = WorkshopOrangeAccent,
+                    pinIconBgColor = if (order.pinned) pinIconActiveBg else surfaceVariantColor,
+                    pinIconTintColor = if (order.pinned) WorkshopOrangeAccent else mutedColor,
                     regDisplay = regDisplay,
                     regCopyValue = order.vehicleRegNo,
                     subtitleDisplay = "$modelDisplay • $customerDisplay${if (order.phone.isNotBlank()) " (${order.phone})" else ""}",
@@ -1554,12 +1570,12 @@ class OrdersViewModel(
                     workStatusLabel = workStatusLabel,
                     workStatusBgColor = workStatusBgColor,
                     workStatusTextColor = workStatusTextColor,
-                    workStatusBorderColor = workStatusBorderColor,
                     paymentStatusLabel = totals.paymentStatus.label,
                     paymentStatusBgColor = paymentBgColor,
                     paymentStatusTextColor = paymentTextColor,
                     hasTasks = hasTasks,
                     progressFraction = progressFraction,
+                    progressTrackColor = surfaceVariantColor,
                     progressFillColor = progressFillColor,
                     progressStatusText = if (hasTasks) "${progress.inProgress} In Progress • ${progress.pending} Pending" else "",
                     progressStatusColor = progressStatusColor,
@@ -1570,10 +1586,27 @@ class OrdersViewModel(
                     followUpBgColor = followUpBgColor,
                     followUpTextColor = followUpTextColor,
                     showMarkPaid = showMarkPaid,
+                    markPaidBgColor = markPaidBg,
+                    markPaidTextColor = paidColor,
+                    actionNeutralBgColor = surfaceVariantColor,
+                    actionNeutralIconColor = mutedColor,
+                    actionNeutralTextColor = surfaceColor,
+                    receiptBgColor = receiptBg,
+                    receiptContentColor = receiptFg,
+                    callBgColor = surfaceVariantColor,
+                    callTextColor = primaryColor,
+                    whatsAppBgColor = markPaidBg,
+                    whatsAppTextColor = paidColor,
                     noteDisplay = if (order.followUpNotes.isNotBlank()) "Note: ${order.followUpNotes}" else "",
+                    noteTextColor = noteColor,
                     hasMaterialsCost = hasMatCost,
                     materialsLabel = matLabel,
                     materialsFormatted = formatInr(totals.materialsCost),
+                    materialsBgColor = if (hasMatCost) matWarmBg else surfaceVariantColor,
+                    materialsTextColor = if (hasMatCost) WorkshopOrangeAccent else mutedColor,
+                    dividerColor = outlineVariantColor,
+                    onSurfaceColor = surfaceColor,
+                    onSurfaceVariantColor = mutedColor,
                     totalAnnotated = totalAnnotated,
                     paidAnnotated = paidAnnotated,
                     dueAnnotated = dueAnnotated,

@@ -247,7 +247,6 @@ fun WorkshopBrandHeader(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .graphicsLayer()
             .background(HeaderSlateBottom)
             .statusBarsPadding()
     ) {
@@ -444,7 +443,6 @@ fun OrdersLoadingSkeleton(modifier: Modifier = Modifier) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .graphicsLayer()
                     .background(MaterialTheme.colorScheme.surface, SectionCardRadius)
                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant, SectionCardRadius)
             ) {
@@ -1155,7 +1153,6 @@ fun SectionCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .graphicsLayer()
             .background(MaterialTheme.colorScheme.surface, SectionCardRadius)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, SectionCardRadius)
     ) {

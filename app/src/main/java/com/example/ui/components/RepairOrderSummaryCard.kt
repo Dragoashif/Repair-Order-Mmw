@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -39,23 +38,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.OrderCardUiModel
 import com.example.model.WorkStatus
 import com.example.ui.theme.Dimens
-import com.example.ui.theme.StatusAmberTextDark
-import com.example.ui.theme.StatusGreenDark
-import com.example.ui.theme.StatusGreenLight
 import com.example.ui.theme.WorkshopBlack
-import com.example.ui.theme.WorkshopOrangeAccent
 import com.example.ui.theme.WorkshopYellow
 import com.example.viewmodel.OrderDetailTab
 
@@ -65,18 +61,52 @@ private val CardPill6 = RoundedCornerShape(6.dp)
 private val CardPill5 = RoundedCornerShape(5.dp)
 private val CardPill4 = RoundedCornerShape(4.dp)
 
-private val MarkPaidBgDark = Color(0xFF15321C)
-private val MarkPaidBgLight = Color(0xFFE6F4EA)
-private val PinnedBgDarkTint = Color(0xFF2E221A)
-private val PinnedBgLightTint = Color(0xFFFFEDE0)
-private val PinIconBgDarkTint = Color(0xFF332319)
-private val PinIconBgLightTint = Color(0xFFFFE8D6)
-private val ReceiptBgDarkTint = Color(0xFF3E351A)
-private val ReceiptBgLightTint = Color(0xFFFFF1C2)
-private val ReceiptBorderDarkTint = Color(0xFFB55E17)
-private val ReceiptBorderLightTint = Color(0xFFEE862F)
-private val MaterialsWarmDarkTint = Color(0xFF2D211A)
-private val MaterialsWarmLightTint = Color(0xFFFFEFE3)
+@Composable
+private fun CardActionButton(
+    label: String,
+    icon: ImageVector,
+    contentDescription: String?,
+    bgColor: Color,
+    fgColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    iconTint: Color = fgColor,
+    bold: Boolean = false,
+    borderColor: Color? = null
+) {
+    val baseModifier = modifier
+        .height(32.dp)
+        .background(bgColor, CardPill6)
+    val borderedModifier = if (borderColor != null) {
+        baseModifier.border(1.dp, borderColor, CardPill6)
+    } else {
+        baseModifier
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+        modifier = borderedModifier
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = iconTint,
+            modifier = Modifier.size(12.dp)
+        )
+        Spacer(modifier = Modifier.width(3.dp))
+        Text(
+            text = label,
+            fontSize = 10.sp,
+            fontWeight = if (bold) FontWeight.Bold else FontWeight.SemiBold,
+            color = fgColor,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
 
 @Composable
 fun RepairOrderSummaryCard(
@@ -101,45 +131,10 @@ fun RepairOrderSummaryCard(
     val orderId = uiModel.orderId
     val orderKeyLabel = uiModel.orderKeyLabel
 
-    val colorScheme = MaterialTheme.colorScheme
-    val cardSurface = colorScheme.surface
-    val surfaceVariant = colorScheme.surfaceVariant
-    val outlineVariant = colorScheme.outlineVariant
-    val onSurface = colorScheme.onSurface
-    val onSurfaceVariant = colorScheme.onSurfaceVariant
-    val primaryColor = colorScheme.primary
-
-    val cardBorderColor = when {
-        isSelectedInTablet -> primaryColor
-        uiModel.isPinned -> WorkshopOrangeAccent
-        else -> outlineVariant
-    }
-    val borderWidthDp = if (isSelectedInTablet || uiModel.isPinned) 1.5.dp else 1.dp
+    val cardBorderColor = if (isSelectedInTablet) MaterialTheme.colorScheme.primary else uiModel.cardBorderColor
 
     val onCardClick = remember(orderId, onOpenTab) {
         { onOpenTab(orderId, OrderDetailTab.CUSTOMER) }
-    }
-    val onRegClick = remember(orderId, uiModel.regCopyValue, onNotifyMessage, context, haptic) {
-        {
-            copyToClipboardWithToast(
-                context = context,
-                haptic = haptic,
-                label = "Vehicle Reg",
-                value = uiModel.regCopyValue,
-                onNotify = onNotifyMessage
-            )
-        }
-    }
-    val onRoBadgeClick = remember(orderId, uiModel.orderNoCopyValue, onNotifyMessage, context, haptic) {
-        {
-            copyToClipboardWithToast(
-                context = context,
-                haptic = haptic,
-                label = "Order No",
-                value = uiModel.orderNoCopyValue,
-                onNotify = onNotifyMessage
-            )
-        }
     }
     val onPinClick = remember(orderId, onTogglePin, haptic) {
         {
@@ -191,9 +186,8 @@ fun RepairOrderSummaryCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .graphicsLayer()
-            .background(cardSurface, CardShape10)
-            .border(borderWidthDp, cardBorderColor, CardShape10)
+            .background(uiModel.cardSurfaceColor, CardShape10)
+            .border(1.dp, cardBorderColor, CardShape10)
             .clickable(onClick = onCardClick)
             .padding(Dimens.CardPadding)
             .testTag("order_card_$orderKeyLabel")
@@ -209,11 +203,11 @@ fun RepairOrderSummaryCard(
                     text = "PINNED",
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
-                    color = WorkshopOrangeAccent,
+                    color = uiModel.pinnedTextColor,
                     maxLines = 1,
                     softWrap = false,
                     modifier = Modifier
-                        .background(if (isDark) PinnedBgDarkTint else PinnedBgLightTint, CardPill4)
+                        .background(uiModel.pinnedBgColor, CardPill4)
                         .padding(horizontal = 5.dp, vertical = 1.dp)
                 )
             }
@@ -221,33 +215,19 @@ fun RepairOrderSummaryCard(
                 text = uiModel.regDisplay,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
-                color = onSurface,
+                color = uiModel.onSurfaceColor,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .weight(1f)
-                    .clickable(enabled = uiModel.regCopyValue.isNotEmpty(), onClick = onRegClick)
+                modifier = Modifier.weight(1f)
             )
             Icon(
                 imageVector = Icons.Default.PushPin,
                 contentDescription = if (uiModel.isPinned) "Unpin order ${uiModel.orderNoDisplay}" else "Pin order ${uiModel.orderNoDisplay}",
-                tint = if (uiModel.isPinned) WorkshopOrangeAccent else onSurfaceVariant,
+                tint = uiModel.pinIconTintColor,
                 modifier = Modifier
                     .size(26.dp)
-                    .background(
-                        if (uiModel.isPinned) {
-                            if (isDark) PinIconBgDarkTint else PinIconBgLightTint
-                        } else {
-                            surfaceVariant
-                        },
-                        CardPill6
-                    )
-                    .border(
-                        1.dp,
-                        if (uiModel.isPinned) WorkshopOrangeAccent else outlineVariant,
-                        CardPill6
-                    )
+                    .background(uiModel.pinIconBgColor, CardPill6)
                     .clickable(onClick = onPinClick)
                     .padding(6.dp)
                     .testTag("pin_order_btn_$orderKeyLabel")
@@ -261,7 +241,6 @@ fun RepairOrderSummaryCard(
                 softWrap = false,
                 modifier = Modifier
                     .background(WorkshopYellow, CardPill5)
-                    .clickable(enabled = uiModel.orderNoCopyValue.isNotEmpty(), onClick = onRoBadgeClick)
                     .padding(horizontal = 6.dp, vertical = 3.dp)
             )
         }
@@ -270,7 +249,7 @@ fun RepairOrderSummaryCard(
         Text(
             text = uiModel.subtitleDisplay,
             fontSize = 12.sp,
-            color = onSurfaceVariant,
+            color = uiModel.onSurfaceVariantColor,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 2.dp)
@@ -279,12 +258,18 @@ fun RepairOrderSummaryCard(
         // Insurance strip (if insurance order)
         if (uiModel.isInsurance) {
             Spacer(modifier = Modifier.height(4.dp))
-            FastWrapRow(horizontalGap = 5.dp, verticalGap = 4.dp) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
                     text = uiModel.policyLabel,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     color = uiModel.policyTextColor,
+                    maxLines = 1,
+                    softWrap = false,
                     modifier = Modifier
                         .background(uiModel.policyBgColor, CardPill5)
                         .padding(horizontal = 6.dp, vertical = 2.dp)
@@ -293,9 +278,11 @@ fun RepairOrderSummaryCard(
                     text = uiModel.stageLabel,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = onSurfaceVariant,
+                    color = uiModel.onSurfaceVariantColor,
+                    maxLines = 1,
+                    softWrap = false,
                     modifier = Modifier
-                        .background(surfaceVariant, CardPill5)
+                        .background(uiModel.actionNeutralBgColor, CardPill5)
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 )
                 if (uiModel.insuranceCompanyDisplay.isNotEmpty()) {
@@ -303,9 +290,10 @@ fun RepairOrderSummaryCard(
                         text = uiModel.insuranceCompanyDisplay,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Medium,
-                        color = onSurfaceVariant,
+                        color = uiModel.onSurfaceVariantColor,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                 }
             }
@@ -325,7 +313,6 @@ fun RepairOrderSummaryCard(
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                     modifier = Modifier
                         .background(uiModel.workStatusBgColor, CardPill7)
-                        .border(1.dp, uiModel.workStatusBorderColor, CardPill7)
                         .clickable(onClick = onStatusMenuOpenClick)
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                         .testTag("card_status_badge_$orderKeyLabel")
@@ -346,6 +333,7 @@ fun RepairOrderSummaryCard(
                     )
                 }
                 if (isStatusMenuOpen) {
+                    val checkTint = MaterialTheme.colorScheme.primary
                     DropdownMenu(
                         expanded = true,
                         onDismissRequest = onDismissStatusMenu
@@ -364,7 +352,7 @@ fun RepairOrderSummaryCard(
                                         Icon(
                                             imageVector = Icons.Default.Check,
                                             contentDescription = null,
-                                            tint = primaryColor,
+                                            tint = checkTint,
                                             modifier = Modifier.size(16.dp)
                                         )
                                     }
@@ -421,126 +409,56 @@ fun RepairOrderSummaryCard(
 
         Spacer(modifier = Modifier.height(5.dp))
 
-        // Row 2: Work, Pay, Receipt, Copy — 4 equal-width, same-height buttons
+        // Row 2: Work, Pay, Receipt, Copy — 4 equal-width buttons via shared CardActionButton
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(5.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
+            CardActionButton(
+                label = "Work",
+                icon = Icons.Default.Build,
+                contentDescription = "Open Work tab",
+                bgColor = uiModel.actionNeutralBgColor,
+                fgColor = uiModel.actionNeutralTextColor,
+                iconTint = uiModel.actionNeutralIconColor,
+                onClick = onWorkClick,
+                modifier = Modifier.weight(1f)
+            )
+            CardActionButton(
+                label = "Pay",
+                icon = Icons.Default.Payments,
+                contentDescription = "Open Payments tab",
+                bgColor = uiModel.actionNeutralBgColor,
+                fgColor = uiModel.actionNeutralTextColor,
+                iconTint = uiModel.actionNeutralIconColor,
+                onClick = onPayClick,
+                modifier = Modifier.weight(1f)
+            )
+            CardActionButton(
+                label = "Receipt",
+                icon = Icons.Default.Print,
+                contentDescription = "Print Receipt ${uiModel.orderNoDisplay}",
+                bgColor = uiModel.receiptBgColor,
+                fgColor = uiModel.receiptContentColor,
+                bold = true,
+                onClick = onReceiptClick,
                 modifier = Modifier
                     .weight(1f)
-                    .height(32.dp)
-                    .background(surfaceVariant, CardPill6)
-                    .clickable(onClick = onWorkClick)
-                    .padding(horizontal = 4.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Build,
-                    contentDescription = "Open Work tab",
-                    tint = onSurfaceVariant,
-                    modifier = Modifier.size(12.dp)
-                )
-                Spacer(modifier = Modifier.width(3.dp))
-                Text(
-                    text = "Work",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = onSurface,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(32.dp)
-                    .background(surfaceVariant, CardPill6)
-                    .clickable(onClick = onPayClick)
-                    .padding(horizontal = 4.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Payments,
-                    contentDescription = "Open Payments tab",
-                    tint = onSurfaceVariant,
-                    modifier = Modifier.size(12.dp)
-                )
-                Spacer(modifier = Modifier.width(3.dp))
-                Text(
-                    text = "Pay",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = onSurface,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(32.dp)
-                    .background(if (isDark) ReceiptBgDarkTint else ReceiptBgLightTint, CardPill6)
-                    .border(1.dp, if (isDark) ReceiptBorderDarkTint else ReceiptBorderLightTint, CardPill6)
-                    .clickable(onClick = onReceiptClick)
-                    .padding(horizontal = 4.dp)
                     .testTag("card_receipt_btn_$orderKeyLabel")
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Print,
-                    contentDescription = "Print Receipt ${uiModel.orderNoDisplay}",
-                    tint = if (isDark) WorkshopYellow else WorkshopBlack,
-                    modifier = Modifier.size(12.dp)
-                )
-                Spacer(modifier = Modifier.width(3.dp))
-                Text(
-                    text = "Receipt",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (isDark) WorkshopYellow else WorkshopBlack,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
+            )
+            CardActionButton(
+                label = "Copy",
+                icon = Icons.Default.ContentCopy,
+                contentDescription = "Duplicate order ${uiModel.orderNoDisplay}",
+                bgColor = uiModel.actionNeutralBgColor,
+                fgColor = uiModel.actionNeutralTextColor,
+                iconTint = uiModel.actionNeutralIconColor,
+                onClick = onDuplicateClick,
                 modifier = Modifier
                     .weight(1f)
-                    .height(32.dp)
-                    .background(surfaceVariant, CardPill6)
-                    .clickable(onClick = onDuplicateClick)
-                    .padding(horizontal = 4.dp)
                     .testTag("card_duplicate_btn_$orderKeyLabel")
-            ) {
-                Icon(
-                    imageVector = Icons.Default.ContentCopy,
-                    contentDescription = "Duplicate order ${uiModel.orderNoDisplay}",
-                    tint = onSurfaceVariant,
-                    modifier = Modifier.size(12.dp)
-                )
-                Spacer(modifier = Modifier.width(3.dp))
-                Text(
-                    text = "Copy",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = onSurface,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+            )
         }
 
         // Work task progress indicator
@@ -550,7 +468,7 @@ fun RepairOrderSummaryCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(3.5.dp)
-                    .background(surfaceVariant, CardPill4)
+                    .background(uiModel.progressTrackColor, CardPill4)
             ) {
                 if (uiModel.progressFraction > 0f) {
                     Box(
@@ -597,37 +515,19 @@ fun RepairOrderSummaryCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (uiModel.showMarkPaid) {
-                    val greenTint = if (isDark) StatusGreenDark else StatusGreenLight
                     Box(modifier = Modifier.weight(1f)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
+                        CardActionButton(
+                            label = "Mark Paid",
+                            icon = Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            bgColor = uiModel.markPaidBgColor,
+                            fgColor = uiModel.markPaidTextColor,
+                            bold = true,
+                            onClick = onMarkPaidMenuOpenClick,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(32.dp)
-                                .background(if (isDark) MarkPaidBgDark else MarkPaidBgLight, CardPill7)
-                                .border(1.dp, greenTint, CardPill7)
-                                .clickable(onClick = onMarkPaidMenuOpenClick)
-                                .padding(horizontal = 4.dp)
                                 .testTag("card_mark_paid_$orderKeyLabel")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.CheckCircle,
-                                contentDescription = null,
-                                tint = greenTint,
-                                modifier = Modifier.size(12.dp)
-                            )
-                            Spacer(modifier = Modifier.width(3.dp))
-                            Text(
-                                text = "Mark Paid",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = greenTint,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                        )
                         if (isMarkPaidMenuOpen) {
                             DropdownMenu(
                                 expanded = true,
@@ -654,62 +554,24 @@ fun RepairOrderSummaryCard(
                 }
 
                 if (uiModel.phone.isNotEmpty()) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(32.dp)
-                            .background(surfaceVariant, CardPill7)
-                            .clickable(onClick = onCallClick)
-                            .padding(horizontal = 4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Call,
-                            contentDescription = "Call ${uiModel.customerNameDisplay}",
-                            tint = primaryColor,
-                            modifier = Modifier.size(12.dp)
-                        )
-                        Spacer(modifier = Modifier.width(3.dp))
-                        Text(
-                            text = "Call",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = primaryColor,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
-                    val waTint = if (isDark) StatusGreenDark else StatusGreenLight
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(32.dp)
-                            .background(if (isDark) MarkPaidBgDark else MarkPaidBgLight, CardPill7)
-                            .clickable(onClick = onWhatsAppClick)
-                            .padding(horizontal = 4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Chat,
-                            contentDescription = "WhatsApp ${uiModel.customerNameDisplay}",
-                            tint = waTint,
-                            modifier = Modifier.size(12.dp)
-                        )
-                        Spacer(modifier = Modifier.width(3.dp))
-                        Text(
-                            text = "WhatsApp",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = waTint,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    CardActionButton(
+                        label = "Call",
+                        icon = Icons.Default.Call,
+                        contentDescription = "Call ${uiModel.customerNameDisplay}",
+                        bgColor = uiModel.callBgColor,
+                        fgColor = uiModel.callTextColor,
+                        onClick = onCallClick,
+                        modifier = Modifier.weight(1f)
+                    )
+                    CardActionButton(
+                        label = "WhatsApp",
+                        icon = Icons.AutoMirrored.Filled.Chat,
+                        contentDescription = "WhatsApp ${uiModel.customerNameDisplay}",
+                        bgColor = uiModel.whatsAppBgColor,
+                        fgColor = uiModel.whatsAppTextColor,
+                        onClick = onWhatsAppClick,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
         }
@@ -719,7 +581,7 @@ fun RepairOrderSummaryCard(
             Text(
                 text = uiModel.noteDisplay,
                 fontSize = 10.sp,
-                color = if (isDark) StatusAmberTextDark else onSurfaceVariant,
+                color = uiModel.noteTextColor,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
@@ -729,14 +591,7 @@ fun RepairOrderSummaryCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    if (uiModel.hasMaterialsCost) {
-                        if (isDark) MaterialsWarmDarkTint else MaterialsWarmLightTint
-                    } else {
-                        surfaceVariant
-                    },
-                    CardPill6
-                )
+                .background(uiModel.materialsBgColor, CardPill6)
                 .padding(horizontal = 7.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
@@ -745,7 +600,7 @@ fun RepairOrderSummaryCard(
                 text = uiModel.materialsLabel,
                 fontSize = 10.sp,
                 fontWeight = if (uiModel.hasMaterialsCost) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (uiModel.hasMaterialsCost) WorkshopOrangeAccent else onSurfaceVariant,
+                color = uiModel.materialsTextColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
@@ -755,25 +610,42 @@ fun RepairOrderSummaryCard(
                 text = uiModel.materialsFormatted,
                 fontSize = 10.5.sp,
                 fontWeight = FontWeight.Bold,
-                color = if (uiModel.hasMaterialsCost) WorkshopOrangeAccent else onSurfaceVariant,
+                color = uiModel.materialsTextColor,
                 maxLines = 1,
                 softWrap = false
             )
         }
 
         Spacer(modifier = Modifier.height(5.dp))
-        HorizontalDivider(color = outlineVariant)
+        HorizontalDivider(color = uiModel.dividerColor)
         Spacer(modifier = Modifier.height(4.dp))
 
-        // Footer totals: single-pass wrap layout with SpaceBetween on single line
-        FastWrapRow(
-            horizontalGap = 8.dp,
-            verticalGap = 3.dp,
-            spaceBetweenSingleRow = true
+        // Footer totals: 3-column weighted Row without custom Layout
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = uiModel.totalAnnotated)
-            Text(text = uiModel.paidAnnotated)
-            Text(text = uiModel.dueAnnotated)
+            Text(
+                text = uiModel.totalAnnotated,
+                textAlign = TextAlign.Start,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = uiModel.paidAnnotated,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = uiModel.dueAnnotated,
+                textAlign = TextAlign.End,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
         }
     }
 }
