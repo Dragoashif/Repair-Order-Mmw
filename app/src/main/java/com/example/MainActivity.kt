@@ -231,6 +231,7 @@ fun RepairOrdersAppRoot() {
         }
         minSplashJob.join()
         showStartupSplash = false
+        (context as? android.app.Activity)?.window?.setBackgroundDrawable(null)
     }
 
     val onToggleTheme: () -> Unit = {
@@ -421,7 +422,7 @@ fun RepairOrdersAppRoot() {
                             modifier = Modifier
                                 .width(116.dp)
                                 .height(3.dp)
-                                .background(StaticWorkshopAccentBrush, RoundedCornerShape(2.dp))
+                                .background(WorkshopRed, RoundedCornerShape(2.dp))
                         )
                         Text(
                             text = "Repair Order",
@@ -491,13 +492,17 @@ private fun RepairOrdersAppShell(
     val hasActiveOrder = activeOrderKey != null
 
     var showAccountDialog by remember { mutableStateOf(false) }
+    var showPerfTestScreen by remember { mutableStateOf(false) }
     var selectedTab by remember { mutableStateOf(MainTab.ORDERS) }
     var printPreviewTarget by remember { mutableStateOf<PrintPreviewTarget?>(null) }
 
-    BackHandler(enabled = printPreviewTarget != null) {
+    BackHandler(enabled = showPerfTestScreen) {
+        showPerfTestScreen = false
+    }
+    BackHandler(enabled = !showPerfTestScreen && printPreviewTarget != null) {
         printPreviewTarget = null
     }
-    BackHandler(enabled = printPreviewTarget == null && !hasActiveOrder && selectedTab != MainTab.ORDERS) {
+    BackHandler(enabled = !showPerfTestScreen && printPreviewTarget == null && !hasActiveOrder && selectedTab != MainTab.ORDERS) {
         selectedTab = MainTab.ORDERS
     }
 
@@ -613,8 +618,8 @@ private fun RepairOrdersAppShell(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(2.5.dp)
-                                .background(StaticWorkshopAccentBrush)
+                                .height(2.dp)
+                                .background(WorkshopRed)
                         )
                     }
                 } else {
@@ -623,16 +628,19 @@ private fun RepairOrdersAppShell(
                         isDarkMode = isDarkMode,
                         userEmail = userEmail,
                         onToggleTheme = onToggleTheme,
-                        onAccountAction = { showAccountDialog = true }
+                        onAccountAction = { showAccountDialog = true },
+                        onTitleLongClick = { showPerfTestScreen = true }
                     )
                 }
             },
             bottomBar = {
-                if (!useNavigationRail && !hasActiveOrder && printPreviewTarget == null) {
-                    NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        tonalElevation = 4.dp
-                    ) {
+                if (!useNavigationRail && !hasActiveOrder && printPreviewTarget == null && !showPerfTestScreen) {
+                    Column(modifier = Modifier.fillMaxWidth().graphicsLayer()) {
+                        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        NavigationBar(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            tonalElevation = 0.dp
+                        ) {
                         MainTab.entries.forEach { tab ->
                             val isSelected = selectedTab == tab
                             NavigationBarItem(
@@ -675,6 +683,7 @@ private fun RepairOrdersAppShell(
                                 ),
                                 modifier = Modifier.testTag(tab.testTag)
                             )
+                        }
                         }
                     }
                 }
@@ -783,7 +792,7 @@ private fun RepairOrdersAppShell(
                     .padding(innerPadding)
                     .consumeWindowInsets(innerPadding)
             ) {
-                if (useNavigationRail && (isTabletSplit || (!hasActiveOrder && printPreviewTarget == null))) {
+                if (useNavigationRail && !showPerfTestScreen && (isTabletSplit || (!hasActiveOrder && printPreviewTarget == null))) {
                     NavigationRail(
                         containerColor = MaterialTheme.colorScheme.surface
                     ) {
@@ -844,7 +853,17 @@ private fun RepairOrdersAppShell(
                 ) {
                     val activePrint = printPreviewTarget
                     val splitKey = activeOrderKey
-                    if (activePrint != null) {
+                    if (showPerfTestScreen) {
+                        val ordersFeed by viewModel.ordersFeedState.collectAsStateWithLifecycle()
+                        val sampleOrderUi = (ordersFeed as? com.example.model.OrdersFeedUiState.Success)
+                            ?.uiModels
+                            ?.firstOrNull()
+                        com.example.ui.screens.PerfTestScreen(
+                            sampleOrderUiModel = sampleOrderUi,
+                            onBack = { showPerfTestScreen = false },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else if (activePrint != null) {
                         PrintPreviewHost(
                             viewModel = viewModel,
                             activePrint = activePrint,
@@ -984,7 +1003,8 @@ private fun RepairOrderTopBarHost(
     isDarkMode: Boolean,
     userEmail: String?,
     onToggleTheme: () -> Unit,
-    onAccountAction: () -> Unit
+    onAccountAction: () -> Unit,
+    onTitleLongClick: () -> Unit
 ) {
     val syncStatus by viewModel.syncStatus.collectAsStateWithLifecycle()
     WorkshopBrandHeader(
@@ -992,7 +1012,8 @@ private fun RepairOrderTopBarHost(
         syncStatus = syncStatus,
         userEmail = userEmail,
         onToggleTheme = onToggleTheme,
-        onAccountAction = onAccountAction
+        onAccountAction = onAccountAction,
+        onTitleLongClick = onTitleLongClick
     )
 }
 
@@ -1046,6 +1067,7 @@ private fun MaterialsTabHost(
     onNotifyMessage: (String) -> Unit
 ) {
     val materialsState by viewModel.materialsState.collectAsStateWithLifecycle()
+    val materialFeedState by viewModel.materialFeedState.collectAsStateWithLifecycle()
     val lowStockMaterials by viewModel.lowStockMaterials.collectAsStateWithLifecycle()
     val vendorCatalog by viewModel.vendorCatalog.collectAsStateWithLifecycle()
     val ordersState by viewModel.ordersState.collectAsStateWithLifecycle()
@@ -1055,6 +1077,7 @@ private fun MaterialsTabHost(
 
     MaterialsScreen(
         materials = materialsState,
+        materialFeedEntries = materialFeedState,
         lowStockMaterials = lowStockMaterials,
         vendorCatalog = vendorCatalog,
         orders = existingOrders,

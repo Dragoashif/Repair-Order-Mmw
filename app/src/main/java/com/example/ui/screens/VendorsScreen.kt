@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -17,10 +18,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items as gridItems
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.Image
 import androidx.compose.material.icons.Icons
@@ -35,7 +35,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -48,9 +47,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -71,24 +70,20 @@ import com.example.model.VendorCatalogState
 import com.example.model.VendorProfile
 import com.example.model.VendorSummary
 import com.example.ui.components.EmptyBoxArt
+import com.example.ui.components.EqualHeightRow
 import com.example.ui.components.OrdersLoadingSkeleton
 import com.example.ui.components.PulsingLiveDot
-import com.example.ui.components.StaticWorkshopAccentBrush
 import com.example.ui.components.StreamlinedSearchBar
 import com.example.ui.components.WorkshopEmptyStateView
 import com.example.ui.components.WorkshopTextField
-import com.example.ui.components.animatedDarkHeaderGlow
 import com.example.ui.components.launchDialCustomer
 import com.example.ui.theme.Dimens
-import com.example.ui.theme.WorkshopOrangeAccent
+import com.example.ui.theme.HeaderSlateBottom
 import com.example.ui.theme.WorkshopRed
 import com.example.ui.theme.WorkshopYellow
 import com.example.viewmodel.OrdersUiState
 import java.util.Locale
 
-private val VendorPrimaryActionBrush = Brush.horizontalGradient(
-    listOf(WorkshopRed, WorkshopOrangeAccent)
-)
 private val VendorCardShape = Dimens.CardShape
 private val VendorSubItemShape = RoundedCornerShape(10.dp)
 private val VendorActionShape = RoundedCornerShape(9.dp)
@@ -158,14 +153,10 @@ fun VendorsScreen(
                         .padding(horizontal = Dimens.ScreenHorizontalPadding, vertical = 6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    VendorSpendOverviewCard(
-                        totalSpend = totalSpend,
-                        vendorCount = summaries.size,
-                        carCount = totalCars
-                    )
-
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .graphicsLayer(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -181,7 +172,7 @@ fun VendorsScreen(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .height(40.dp)
-                                .background(VendorPrimaryActionBrush, VendorActionShape)
+                                .background(WorkshopRed, VendorActionShape)
                                 .clickable { showAddVendorDialog = true }
                                 .padding(horizontal = 12.dp)
                                 .testTag("add_vendor_profile_button")
@@ -202,62 +193,90 @@ fun VendorsScreen(
                         }
                     }
 
-                    if (filteredSummaries.isEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            WorkshopEmptyStateView(
-                                title = if (searchQuery.isNotBlank()) "No matching vendors found" else "No vendors added yet",
-                                subtitle = "Tap Add Vendor above or enter a shop name on any part inside an order.",
-                                art = { EmptyBoxArt() },
-                                action = if (searchQuery.isNotBlank()) {
-                                    {
-                                        OutlinedButton(
-                                            onClick = { searchQuery = "" },
-                                            shape = RoundedCornerShape(9.dp)
-                                        ) {
-                                            Icon(Icons.Default.Clear, contentDescription = null, modifier = Modifier.size(16.dp))
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text("Clear Search", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
-                                        }
-                                    }
-                                } else {
-                                    null
-                                }
-                            )
+                    BoxWithConstraints(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                    ) {
+                        val columns = kotlin.math.max(1, (maxWidth / 340.dp).toInt())
+                        val vendorRows = remember(filteredSummaries, columns) {
+                            filteredSummaries.chunked(columns)
                         }
-                    } else {
-                        val gridState = rememberLazyGridState()
-                        LazyVerticalGrid(
-                            state = gridState,
-                            columns = GridCells.Adaptive(minSize = 360.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        val listState = rememberLazyListState()
+                        LazyColumn(
+                            state = listState,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                             contentPadding = PaddingValues(bottom = 24.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f)
+                            modifier = Modifier.fillMaxSize()
                         ) {
-                            gridItems(
-                                items = filteredSummaries,
-                                key = { it.vendorName },
-                                contentType = { "vendor_card" }
-                            ) { vendor ->
-                                val isExpanded = expandedVendors[vendor.vendorName]
-                                    ?: (filteredSummaries.size <= 3 && vendor.purchases.size <= 6)
-                                VendorTrackingCard(
-                                    vendor = vendor,
-                                    isExpanded = isExpanded,
-                                    onToggleExpand = {
-                                        expandedVendors[vendor.vendorName] = !isExpanded
-                                    },
-                                    onRequestDelete = { pendingDeleteVendor = vendor },
-                                    onOpenOrderById = onOpenOrderById,
-                                    onNotifyMessage = onNotifyMessage
+                            item(
+                                key = "vendor_overview",
+                                contentType = "overview"
+                            ) {
+                                VendorSpendOverviewCard(
+                                    totalSpend = totalSpend,
+                                    vendorCount = summaries.size,
+                                    carCount = totalCars
                                 )
+                            }
+
+                            if (filteredSummaries.isEmpty()) {
+                                item(
+                                    key = "vendor_empty",
+                                    contentType = "empty"
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 18.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        WorkshopEmptyStateView(
+                                            title = if (searchQuery.isNotBlank()) "No matching vendors found" else "No vendors added yet",
+                                            subtitle = "Tap Add Vendor above or enter a shop name on any part inside an order.",
+                                            art = { EmptyBoxArt() },
+                                            action = if (searchQuery.isNotBlank()) {
+                                                {
+                                                    OutlinedButton(
+                                                        onClick = { searchQuery = "" },
+                                                        shape = RoundedCornerShape(9.dp)
+                                                    ) {
+                                                        Icon(Icons.Default.Clear, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                        Spacer(modifier = Modifier.width(6.dp))
+                                                        Text("Clear Search", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                                                    }
+                                                }
+                                            } else {
+                                                null
+                                            }
+                                        )
+                                    }
+                                }
+                            } else {
+                                items(
+                                    items = vendorRows,
+                                    key = { row -> "vendor_row_${row.first().vendorName}_$columns" },
+                                    contentType = { "vendor_row" }
+                                ) { rowItems ->
+                                    EqualHeightRow(
+                                        items = rowItems,
+                                        columns = columns,
+                                        horizontalSpacing = 8.dp
+                                    ) { vendor ->
+                                        val isExpanded = expandedVendors[vendor.vendorName]
+                                            ?: (filteredSummaries.size <= 3 && vendor.purchases.size <= 6)
+                                        VendorTrackingCard(
+                                            vendor = vendor,
+                                            isExpanded = isExpanded,
+                                            onToggleExpand = {
+                                                expandedVendors[vendor.vendorName] = !isExpanded
+                                            },
+                                            onRequestDelete = { pendingDeleteVendor = vendor },
+                                            onOpenOrderById = onOpenOrderById,
+                                            onNotifyMessage = onNotifyMessage
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -320,7 +339,8 @@ private fun VendorSpendOverviewCard(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = Dimens.HeaderCardMinHeight)
-            .animatedDarkHeaderGlow(VendorCardShape)
+            .graphicsLayer()
+            .background(HeaderSlateBottom, VendorCardShape)
             .border(1.dp, Color(0xFF33394A), VendorCardShape)
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -330,7 +350,7 @@ private fun VendorSpendOverviewCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f, fill = false)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     PulsingLiveDot(color = WorkshopYellow)
                     Spacer(modifier = Modifier.width(6.dp))
@@ -339,16 +359,21 @@ private fun VendorSpendOverviewCard(
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFFC4CAD8),
-                        letterSpacing = 0.8.sp
+                        letterSpacing = 0.8.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 Text(
                     text = formatInr(totalSpend),
                     fontSize = 19.sp,
                     fontWeight = FontWeight.Bold,
-                    color = WorkshopYellow
+                    color = WorkshopYellow,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
+            Spacer(modifier = Modifier.width(8.dp))
             Box(
                 modifier = Modifier
                     .background(Color(0xFF262B38), VendorPillShape)
@@ -359,7 +384,10 @@ private fun VendorSpendOverviewCard(
                     text = "$vendorCount Vendors",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    color = Color.White,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -378,7 +406,10 @@ private fun VendorSpendOverviewCard(
                     text = "$vendorCount Tracked Shops",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF90CAF9)
+                    color = Color(0xFF90CAF9),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             Box(
@@ -391,7 +422,10 @@ private fun VendorSpendOverviewCard(
                     text = "$carCount Cars Supplied",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF81C784)
+                    color = Color(0xFF81C784),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -409,85 +443,93 @@ private fun VendorTrackingCard(
 ) {
     val context = LocalContext.current
 
+    val summarySubtitle = remember(vendor.partCount, vendor.totalQty, vendor.carCount) {
+        "${vendor.partCount} part line(s) • Qty: ${formatQty(vendor.totalQty)} • ${vendor.carCount} car(s)"
+    }
+    val totalFormatted = remember(vendor.totalAmount) { formatInr(vendor.totalAmount) }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer()
             .background(MaterialTheme.colorScheme.surface, VendorCardShape)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, VendorCardShape)
     ) {
-        Box(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(3.dp)
-                .background(StaticWorkshopAccentBrush)
-        )
+                .clickable(onClick = onToggleExpand)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = vendor.vendorName,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(3.dp))
+                Text(
+                    text = summarySubtitle,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onToggleExpand)
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = vendor.vendorName,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(modifier = Modifier.height(3.dp))
-                    Text(
-                        text = "${vendor.partCount} part line(s) • Qty: ${formatQty(vendor.totalQty)} • ${vendor.carCount} car(s)",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                if (vendor.phone.isNotBlank()) {
-                    IconButton(
-                        onClick = { launchDialCustomer(context, vendor.phone, onNotifyMessage) },
-                        modifier = Modifier.size(40.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Call,
-                            contentDescription = "Call ${vendor.vendorName}",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-
-                IconButton(
-                    onClick = onRequestDelete,
+            if (vendor.phone.isNotBlank()) {
+                Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(40.dp)
-                        .testTag("delete_vendor_${vendor.vendorName}")
+                        .size(38.dp)
+                        .clickable { launchDialCustomer(context, vendor.phone, onNotifyMessage) }
                 ) {
                     Icon(
-                        imageVector = Icons.Default.DeleteOutline,
-                        contentDescription = "Delete ${vendor.vendorName}",
-                        tint = MaterialTheme.colorScheme.error,
+                        imageVector = Icons.Default.Call,
+                        contentDescription = "Call ${vendor.vendorName}",
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(19.dp)
                     )
                 }
-
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        text = formatInr(vendor.totalAmount),
-                        fontSize = 15.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Icon(
-                        imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                        contentDescription = if (isExpanded) "Collapse parts" else "Show parts",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
             }
+
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(38.dp)
+                    .clickable(onClick = onRequestDelete)
+                    .testTag("delete_vendor_${vendor.vendorName}")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.DeleteOutline,
+                    contentDescription = "Delete ${vendor.vendorName}",
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(19.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.width(4.dp))
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = totalFormatted,
+                    fontSize = 15.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    softWrap = false
+                )
+                Icon(
+                    imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = if (isExpanded) "Collapse parts" else "Show parts",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
 
             if (isExpanded) {
                 Column(
@@ -532,18 +574,24 @@ private fun VendorTrackingCard(
                                         text = item.partName,
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         text = "${item.vehicleRegNo}${if (item.carModel.isNotBlank()) " • ${item.carModel}" else ""} (${item.orderNo})",
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.primary
+                                        color = MaterialTheme.colorScheme.primary,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         text = "Qty ${formatQty(item.qty)} × ${formatInr(item.rate)} • ${item.status} • ${item.date}",
                                         fontSize = 11.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -551,7 +599,9 @@ private fun VendorTrackingCard(
                                     text = formatInr(item.amount),
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         }

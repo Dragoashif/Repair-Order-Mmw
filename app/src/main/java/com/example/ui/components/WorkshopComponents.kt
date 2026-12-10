@@ -9,10 +9,12 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -151,13 +153,9 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val DarkHeaderBrush = Brush.horizontalGradient(listOf(HeaderSlateTop, HeaderSlateBottom, Color(0xFF1F161A)))
-private val DarkSectionHeaderBrush = Brush.horizontalGradient(listOf(Color(0xFF232733), Color(0xFF1E222C)))
-private val LightSectionHeaderBrush = Brush.horizontalGradient(listOf(Color(0xFFF6F7FB), Color(0xFFEEEFF5)))
-private val VerticalAccentPillBrush = Brush.verticalGradient(listOf(WorkshopRed, WorkshopYellow))
-val StaticWorkshopAccentBrush = Brush.horizontalGradient(
-    listOf(WorkshopRed, WorkshopOrangeAccent, WorkshopYellow)
-)
+private val DarkSectionHeaderBg = Color(0xFF212531)
+private val LightSectionHeaderBg = Color(0xFFF4F6FA)
+val StaticWorkshopAccentBrush: Brush = SolidColor(WorkshopRed)
 
 private val BadgeRadius9 = RoundedCornerShape(9.dp)
 private val BadgeRadius8 = RoundedCornerShape(8.dp)
@@ -170,23 +168,23 @@ private val AccentPillRadius = RoundedCornerShape(3.dp)
 private val FastFieldRadius = RoundedCornerShape(9.dp)
 private val HardwareBadgeRadius = RoundedCornerShape(10.dp)
 
-fun Modifier.animatedWorkshopAccentStripe(): Modifier = this.background(StaticWorkshopAccentBrush)
+fun Modifier.animatedWorkshopAccentStripe(): Modifier = this.background(WorkshopRed)
 
 @Composable
 fun AnimatedWorkshopAccentBar(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(2.5.dp)
-            .background(StaticWorkshopAccentBrush)
+            .height(2.dp)
+            .background(WorkshopRed)
     )
 }
 
 /**
- * Lightweight static dark header gradient (zero radial shader allocation or per-frame overdraw).
+ * Lightweight flat dark header fill (zero shader switching or gradient allocation).
  */
 fun Modifier.animatedDarkHeaderGlow(shape: Shape = RectangleShape): Modifier =
-    this.background(DarkHeaderBrush, shape)
+    this.background(HeaderSlateBottom, shape)
 
 @Composable
 fun PulsingLiveDot(
@@ -235,6 +233,7 @@ fun StartupLogoImage(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun WorkshopBrandHeader(
     isDarkMode: Boolean,
@@ -242,12 +241,14 @@ fun WorkshopBrandHeader(
     userEmail: String?,
     onToggleTheme: () -> Unit,
     onAccountAction: () -> Unit,
+    onTitleLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .animatedDarkHeaderGlow()
+            .graphicsLayer()
+            .background(HeaderSlateBottom)
             .statusBarsPadding()
     ) {
         Row(
@@ -274,9 +275,22 @@ fun WorkshopBrandHeader(
 
             Spacer(modifier = Modifier.width(8.dp))
 
+            val titleRowModifier = if (onTitleLongClick != null) {
+                Modifier
+                    .weight(1f)
+                    .combinedClickable(
+                        onClick = {},
+                        onLongClick = onTitleLongClick
+                    )
+                    .testTag("workshop_brand_title_row")
+            } else {
+                Modifier
+                    .weight(1f)
+                    .testTag("workshop_brand_title_row")
+            }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f)
+                modifier = titleRowModifier
             ) {
                 Text(
                     text = "Repair Order",
@@ -284,7 +298,8 @@ fun WorkshopBrandHeader(
                     fontWeight = FontWeight.Bold,
                     color = Color.White,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 HeaderMark()
@@ -328,10 +343,11 @@ fun WorkshopBrandHeader(
 
             Spacer(modifier = Modifier.width(2.dp))
 
-            IconButton(
-                onClick = onToggleTheme,
+            Box(
+                contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(40.dp)
+                    .clickable(onClick = onToggleTheme)
                     .testTag("theme_toggle_button")
             ) {
                 Icon(
@@ -368,8 +384,8 @@ fun OrdersLoadingSkeleton(modifier: Modifier = Modifier) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(2.5.dp)
-                    .background(StaticWorkshopAccentBrush)
+                    .height(2.dp)
+                    .background(WorkshopRed)
             )
             Column(
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
@@ -428,14 +444,15 @@ fun OrdersLoadingSkeleton(modifier: Modifier = Modifier) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .graphicsLayer()
                     .background(MaterialTheme.colorScheme.surface, SectionCardRadius)
                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant, SectionCardRadius)
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(2.5.dp)
-                        .background(StaticWorkshopAccentBrush)
+                        .height(2.dp)
+                        .background(WorkshopRed)
                 )
                 Column(
                     modifier = Modifier.padding(10.dp),
@@ -655,10 +672,13 @@ fun WorkshopFastOutlinedField(
                 modifier = Modifier.weight(1f)
             ) {
                 if (value.isEmpty() && placeholder.isNotEmpty()) {
+                    val placeholderColor = remember(colors.onSurfaceVariant, colors.surface) {
+                        colors.onSurfaceVariant.copy(alpha = 0.72f).compositeOver(colors.surface)
+                    }
                     Text(
                         text = placeholder,
                         fontSize = 13.5.sp,
-                        color = colors.onSurfaceVariant.copy(alpha = 0.72f).compositeOver(colors.surface)
+                        color = placeholderColor
                     )
                 }
                 BasicTextField(
@@ -1017,7 +1037,10 @@ fun FollowUpPillBadge(
             text = label,
             color = fg,
             fontSize = 11.sp,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -1127,18 +1150,19 @@ fun SectionCard(
     headerAction: @Composable (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
-    val headerBrush = if (isDark) DarkSectionHeaderBrush else LightSectionHeaderBrush
+    val headerBg = if (isDark) DarkSectionHeaderBg else LightSectionHeaderBg
 
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .graphicsLayer()
             .background(MaterialTheme.colorScheme.surface, SectionCardRadius)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, SectionCardRadius)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(headerBrush, SectionCardHeaderRadius)
+                .background(headerBg, SectionCardHeaderRadius)
                 .padding(horizontal = 11.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
@@ -1152,7 +1176,7 @@ fun SectionCard(
                         .width(3.5.dp)
                         .height(18.dp)
                         .background(
-                            VerticalAccentPillBrush,
+                            WorkshopRed,
                             AccentPillRadius
                         )
                 )
@@ -1303,8 +1327,8 @@ fun AuthScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(3.dp)
-                        .background(StaticWorkshopAccentBrush)
+                        .height(2.5.dp)
+                        .background(WorkshopRed)
                 )
 
                 Column(
@@ -1428,9 +1452,12 @@ fun MaterialHardwareVectorBadge(
     name: String,
     category: String,
     isLowStock: Boolean = false,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    precomputedSizeKind: MaterialSizeKind? = null,
+    precomputedBgColor: Color? = null,
+    precomputedBorderColor: Color? = null
 ) {
-    val sizeKind = remember(name, category) { inferMaterialSizeKind(name, category) }
+    val sizeKind = precomputedSizeKind ?: remember(name, category) { inferMaterialSizeKind(name, category) }
     val (drawableRes, tintAccent, kindDesc) = when (sizeKind) {
         MaterialSizeKind.SCREW_INCHES -> Triple(R.drawable.ic_vector_screw, WorkshopAmber, "Screw")
         MaterialSizeKind.NUT_BOLT_WASHER_NO -> Triple(R.drawable.ic_vector_nut_bolt, WorkshopOrangeAccent, "Nut Bolt & Washer")
@@ -1438,8 +1465,13 @@ fun MaterialHardwareVectorBadge(
         MaterialSizeKind.CUSTOM -> Triple(R.drawable.ic_vector_consumable, MaterialTheme.colorScheme.primary, "Workshop Material")
     }
     val surfaceBg = MaterialTheme.colorScheme.surface
-    val borderAccent = if (isLowStock) WorkshopRed else tintAccent.copy(alpha = 0.45f).compositeOver(surfaceBg)
-    val bgColor = if (isLowStock) WorkshopRed.copy(alpha = 0.14f).compositeOver(surfaceBg) else tintAccent.copy(alpha = 0.12f).compositeOver(surfaceBg)
+    val borderAccent = precomputedBorderColor ?: remember(isLowStock, tintAccent, surfaceBg) {
+        if (isLowStock) WorkshopRed else tintAccent.copy(alpha = 0.45f).compositeOver(surfaceBg)
+    }
+    val bgColor = precomputedBgColor ?: remember(isLowStock, tintAccent, surfaceBg) {
+        if (isLowStock) WorkshopRed.copy(alpha = 0.14f).compositeOver(surfaceBg)
+        else tintAccent.copy(alpha = 0.12f).compositeOver(surfaceBg)
+    }
 
     Box(
         contentAlignment = Alignment.Center,
@@ -1528,4 +1560,160 @@ fun WorkshopEmptyStateView(
         }
     }
 }
+
+/**
+ * Lightweight single-pass wrapping Row using raw [androidx.compose.ui.layout.Layout] (measures each
+ * child strictly once, avoiding FlowRow's multi-pass intrinsic overhead while guaranteeing zero
+ * text clipping or ellipsis).
+ */
+@Composable
+inline fun FastWrapRow(
+    modifier: Modifier = Modifier,
+    horizontalGap: androidx.compose.ui.unit.Dp = 5.dp,
+    verticalGap: androidx.compose.ui.unit.Dp = 4.dp,
+    spaceBetweenSingleRow: Boolean = false,
+    content: @Composable () -> Unit
+) {
+    androidx.compose.ui.layout.Layout(
+        content = content,
+        modifier = modifier.fillMaxWidth()
+    ) { measurables, constraints ->
+        val hGapPx = horizontalGap.roundToPx()
+        val vGapPx = verticalGap.roundToPx()
+        val maxWidth = constraints.maxWidth
+        val childConstraints = constraints.copy(minWidth = 0, minHeight = 0)
+
+        val placeables = ArrayList<androidx.compose.ui.layout.Placeable>(measurables.size)
+        for (i in measurables.indices) {
+            placeables.add(measurables[i].measure(childConstraints))
+        }
+
+        if (placeables.isEmpty()) {
+            return@Layout layout(maxWidth, 0) {}
+        }
+
+        val xPositions = IntArray(placeables.size)
+        val yPositions = IntArray(placeables.size)
+        var curX = 0
+        var curY = 0
+        var rowHeight = 0
+        var rowCount = 1
+        var rowWidthSum = 0
+
+        for (i in placeables.indices) {
+            val p = placeables[i]
+            val needed = if (curX == 0) p.width else curX + hGapPx + p.width
+            if (curX > 0 && needed > maxWidth) {
+                curY += rowHeight + vGapPx
+                curX = 0
+                rowHeight = 0
+                rowCount++
+            }
+            xPositions[i] = curX
+            yPositions[i] = curY
+            rowWidthSum += p.width
+            curX += p.width + hGapPx
+            if (p.height > rowHeight) rowHeight = p.height
+        }
+
+        if (spaceBetweenSingleRow && rowCount == 1 && placeables.size > 1 && maxWidth > rowWidthSum) {
+            val extraGap = (maxWidth - rowWidthSum) / (placeables.size - 1)
+            var x = 0
+            for (i in placeables.indices) {
+                xPositions[i] = x
+                x += placeables[i].width + extraGap
+            }
+        }
+
+        val totalHeight = (curY + rowHeight).coerceAtLeast(constraints.minHeight)
+        layout(maxWidth, totalHeight) {
+            for (i in placeables.indices) {
+                val p = placeables[i]
+                p.placeRelative(xPositions[i], yPositions[i])
+            }
+        }
+    }
+}
+
+/**
+ * Multi-column equal-height row layout for chunked card rows inside [LazyColumn].
+ * Uses [androidx.compose.ui.layout.SubcomposeLayout] instead of IntrinsicSize so children
+ * containing custom layouts (such as [FastWrapRow]) never trigger intrinsic measurement errors.
+ */
+@Composable
+fun <T> EqualHeightRow(
+    items: List<T>,
+    columns: Int,
+    modifier: Modifier = Modifier,
+    horizontalSpacing: androidx.compose.ui.unit.Dp = 8.dp,
+    itemContent: @Composable (T) -> Unit
+) {
+    val safeCols = columns.coerceAtLeast(1)
+    if (safeCols == 1 && items.size <= 1) {
+        Box(modifier = modifier.fillMaxWidth()) {
+            items.firstOrNull()?.let { item ->
+                itemContent(item)
+            }
+        }
+        return
+    }
+    androidx.compose.ui.layout.SubcomposeLayout(
+        modifier = modifier.fillMaxWidth()
+    ) { constraints ->
+        val maxWidth = constraints.maxWidth
+        val gapPx = horizontalSpacing.roundToPx()
+        val totalGap = gapPx * (safeCols - 1)
+        val colWidth = ((maxWidth - totalGap).coerceAtLeast(0)) / safeCols
+
+        val looseConstraints = constraints.copy(
+            minWidth = colWidth,
+            maxWidth = colWidth,
+            minHeight = 0,
+            maxHeight = androidx.compose.ui.unit.Constraints.Infinity
+        )
+
+        if (items.size <= 1) {
+            val single = items.firstOrNull()?.let { item ->
+                subcompose("single_0") { itemContent(item) }.firstOrNull()?.measure(looseConstraints)
+            }
+            val height = single?.height ?: 0
+            return@SubcomposeLayout layout(maxWidth, height) {
+                single?.placeRelative(0, 0)
+            }
+        }
+
+        var maxH = 0
+        for (i in items.indices) {
+            val item = items[i]
+            val measured = subcompose("measure_$i") {
+                itemContent(item)
+            }.firstOrNull()?.measure(looseConstraints)
+            if (measured != null && measured.height > maxH) {
+                maxH = measured.height
+            }
+        }
+
+        val fixedConstraints = androidx.compose.ui.unit.Constraints.fixed(colWidth, maxH)
+        val placeables = ArrayList<androidx.compose.ui.layout.Placeable>(items.size)
+        for (i in items.indices) {
+            val item = items[i]
+            val p = subcompose("place_$i") {
+                itemContent(item)
+            }.firstOrNull()?.measure(fixedConstraints)
+            if (p != null) {
+                placeables.add(p)
+            }
+        }
+
+        layout(maxWidth, maxH) {
+            var x = 0
+            for (i in placeables.indices) {
+                placeables[i].placeRelative(x, 0)
+                x += colWidth + gapPx
+            }
+        }
+    }
+}
+
+
 

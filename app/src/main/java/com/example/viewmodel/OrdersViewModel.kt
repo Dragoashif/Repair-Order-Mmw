@@ -29,6 +29,8 @@ import com.example.domain.calculator.createBlankOrder
 import com.example.domain.calculator.createDuplicateOrderDraft
 import com.example.domain.calculator.createSettlementPaymentOrder
 import com.example.domain.calculator.formatInr
+import com.example.domain.calculator.formatQty
+import com.example.domain.calculator.inferMaterialSizeKind
 import com.example.domain.calculator.isFollowUpScheduledToday
 import com.example.domain.calculator.isInsuranceClaim
 import com.example.domain.calculator.isSizeAllowedForKind
@@ -46,7 +48,10 @@ import com.example.model.DEFAULT_NUT_BOLT_WASHER_NO_SIZES
 import com.example.model.DEFAULT_SCREW_INCH_SIZES
 import com.example.model.DEFAULT_VENDOR_CATEGORIES
 import com.example.model.FollowUpStatus
+import com.example.model.MaterialCardUiModel
+import com.example.model.MaterialFeedEntry
 import com.example.model.MaterialItem
+import com.example.model.MaterialRateChipUi
 import com.example.model.MaterialSizeKind
 import com.example.model.OrderCardUiModel
 import com.example.model.OrderListFilter
@@ -66,8 +71,12 @@ import com.example.model.WorkStatus
 import com.example.model.WorkshopDashboardStats
 import com.example.ui.theme.DarkOnSurface
 import com.example.ui.theme.DarkOnSurfaceVariant
+import com.example.ui.theme.DarkOutlineVariant
 import com.example.ui.theme.LightOnSurface
 import com.example.ui.theme.LightOnSurfaceVariant
+import com.example.ui.theme.LightOutlineVariant
+import com.example.ui.theme.LightSurface
+import com.example.ui.theme.LightSurfaceVariant
 import com.example.ui.theme.StatusAmberBgDark
 import com.example.ui.theme.StatusAmberBgLight
 import com.example.ui.theme.StatusAmberTextDark
@@ -84,7 +93,10 @@ import com.example.ui.theme.StatusOrangeBgDark
 import com.example.ui.theme.StatusOrangeBgLight
 import com.example.ui.theme.StatusOrangeTextDark
 import com.example.ui.theme.StatusOrangeTextLight
+import com.example.ui.theme.WorkshopAmber
 import com.example.ui.theme.WorkshopBlack
+import com.example.ui.theme.WorkshopDarkSurface
+import com.example.ui.theme.WorkshopDarkSurfaceElevated
 import com.example.ui.theme.WorkshopOrangeAccent
 import com.example.ui.theme.WorkshopRed
 import com.example.ui.theme.WorkshopRedBright
@@ -418,6 +430,24 @@ class OrdersViewModel(
 
     val lowStockMaterials: StateFlow<List<MaterialItem>> = materialsState
         .map { items -> items.filter { it.isLowStock }.sortedBy { it.stockQty } }
+        .flowOn(Dispatchers.Default)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000L),
+            initialValue = emptyList()
+        )
+
+    val materialFeedState: StateFlow<List<MaterialFeedEntry>> = combine(
+        materialsState,
+        _isDarkTheme
+    ) { items, isDark ->
+        items.map { item ->
+            MaterialFeedEntry(
+                item = item,
+                ui = buildMaterialCardUiModel(item = item, isDark = isDark)
+            )
+        }
+    }
         .flowOn(Dispatchers.Default)
         .stateIn(
             scope = viewModelScope,
@@ -1572,6 +1602,92 @@ class OrdersViewModel(
                 pinnedCount = pinnedCount,
                 hiddenSearchMatchCount = hiddenSearchMatchCount,
                 uiModels = uiModels
+            )
+        }
+
+        fun buildMaterialCardUiModel(
+            item: MaterialItem,
+            isDark: Boolean
+        ): MaterialCardUiModel {
+            val cardSurface = if (isDark) WorkshopDarkSurface else LightSurface
+            val surfaceVar = if (isDark) WorkshopDarkSurfaceElevated else LightSurfaceVariant
+            val outlineVar = if (isDark) DarkOutlineVariant else LightOutlineVariant
+            val primaryColor = if (isDark) WorkshopRedBright else WorkshopRed
+
+            val sizeKind = inferMaterialSizeKind(item.name, item.category)
+            val showSizes = sizeKind != MaterialSizeKind.LOCK_NO_SIZE
+            val visibleDefaultSize = if (showSizes && isSizeAllowedForKind(item.sizeVariant, sizeKind)) {
+                item.sizeVariant
+            } else {
+                ""
+            }
+            val allowedRates = if (!showSizes) {
+                emptyList()
+            } else {
+                item.sizeRates.entries
+                    .filter { isSizeAllowedForKind(it.key, sizeKind) }
+                    .map { (sz, rt) ->
+                        MaterialRateChipUi(
+                            size = sz,
+                            label = "$sz: ${formatInr(rt)}",
+                            isDefault = sz.equals(visibleDefaultSize, ignoreCase = true)
+                        )
+                    }
+            }
+            val stockColor = when {
+                item.isLowStock -> WorkshopRed
+                isDark -> StatusGreenDark
+                else -> StatusGreenLight
+            }
+            val stockBadgeBg = stockColor.copy(alpha = 0.13f).compositeOver(cardSurface)
+            val stockBadgeBorder = stockColor.copy(alpha = 0.45f).compositeOver(stockBadgeBg)
+            val sizeKindBg = primaryColor.copy(alpha = 0.1f).compositeOver(cardSurface)
+            val defaultSizeBg = WorkshopYellow.copy(alpha = if (isDark) 0.18f else 0.35f).compositeOver(cardSurface)
+            val rateDefaultBg = WorkshopYellow.copy(alpha = if (isDark) 0.22f else 0.35f).compositeOver(cardSurface)
+            val rateNormalBg = surfaceVar.copy(alpha = 0.5f).compositeOver(cardSurface)
+            val dividerColor = outlineVar.copy(alpha = 0.7f).compositeOver(cardSurface)
+
+            val tintAccent = when (sizeKind) {
+                MaterialSizeKind.SCREW_INCHES -> WorkshopAmber
+                MaterialSizeKind.NUT_BOLT_WASHER_NO -> WorkshopOrangeAccent
+                MaterialSizeKind.LOCK_NO_SIZE -> Color(0xFF42A5F5)
+                MaterialSizeKind.CUSTOM -> primaryColor
+            }
+            val badgeBorder = if (item.isLowStock) WorkshopRed else tintAccent.copy(alpha = 0.45f).compositeOver(cardSurface)
+            val badgeBg = if (item.isLowStock) {
+                WorkshopRed.copy(alpha = 0.14f).compositeOver(cardSurface)
+            } else {
+                tintAccent.copy(alpha = 0.12f).compositeOver(cardSurface)
+            }
+
+            return MaterialCardUiModel(
+                id = item.id,
+                name = item.name,
+                categoryLabel = item.category.ifBlank { UNCATEGORIZED_CATEGORY },
+                sizeKind = sizeKind,
+                showSizes = showSizes,
+                visibleDefaultSize = visibleDefaultSize,
+                unitRateFormatted = formatInr(item.unitRate),
+                perUnitLabel = when {
+                    !showSizes -> "per piece"
+                    allowedRates.size > 1 -> "${allowedRates.size} sizes"
+                    else -> "per unit"
+                },
+                allowedRates = allowedRates,
+                notes = item.notes,
+                isLowStock = item.isLowStock,
+                stockText = "Stock: ${formatQty(item.stockQty)}",
+                alertText = "Alert ≤ ${formatQty(item.lowStockThreshold)}",
+                stockColor = stockColor,
+                stockBadgeBg = stockBadgeBg,
+                stockBadgeBorder = stockBadgeBorder,
+                sizeKindBg = sizeKindBg,
+                defaultSizeBg = defaultSizeBg,
+                rateDefaultBg = rateDefaultBg,
+                rateNormalBg = rateNormalBg,
+                dividerColor = dividerColor,
+                badgeBg = badgeBg,
+                badgeBorder = badgeBorder
             )
         }
     }

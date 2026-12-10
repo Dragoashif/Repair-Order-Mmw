@@ -61,9 +61,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -92,11 +92,9 @@ import com.example.model.RepairOrder
 import com.example.model.VendorCatalogState
 import com.example.model.VendorProfile
 import com.example.ui.components.PaymentStatusBadge
-import com.example.ui.components.StaticWorkshopAccentBrush
 import com.example.ui.components.copyToClipboardWithToast
 import com.example.ui.theme.Dimens
 import com.example.ui.theme.HeaderSlateBottom
-import com.example.ui.theme.HeaderSlateTop
 import com.example.ui.theme.WorkshopBlack
 import com.example.ui.theme.WorkshopOrangeAccent
 import com.example.ui.theme.WorkshopRed
@@ -104,14 +102,11 @@ import com.example.ui.theme.WorkshopYellow
 import com.example.viewmodel.OrderDetailTab
 import kotlinx.coroutines.delay
 
-private val StickyHeaderBrush = Brush.horizontalGradient(listOf(HeaderSlateTop, HeaderSlateBottom))
-private val TotalYellowBrush = Brush.horizontalGradient(listOf(WorkshopYellow, Color(0xFFFFD54F)))
-private val SaveActiveBrush = Brush.horizontalGradient(listOf(WorkshopRed, WorkshopOrangeAccent))
-private val SaveBusyBrush = Brush.horizontalGradient(listOf(Color.Gray, Color.Gray))
 private val FormTabShape = RoundedCornerShape(9.dp)
 private val FormBadgeShape4 = RoundedCornerShape(4.dp)
 private val FormButtonShape8 = RoundedCornerShape(8.dp)
 private val FormButtonShape9 = RoundedCornerShape(9.dp)
+private val FormTotalChipShape = RoundedCornerShape(7.dp)
 
 private fun OrderDetailTab.icon(): ImageVector = when (this) {
     OrderDetailTab.CUSTOMER -> Icons.Default.Person
@@ -194,6 +189,10 @@ fun OrderFormScreen(
         if (attemptedSave) {
             validationResult = validateRequiredOrderFields(next)
         }
+    }
+
+    val onUpdateOrder: (RepairOrder) -> Unit = remember(initialOrder.id) {
+        { next -> updateDraft(next) }
     }
 
     fun commitLineDeleteWithUndo(message: String, applyChange: (RepairOrder) -> RepairOrder) {
@@ -297,6 +296,7 @@ fun OrderFormScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .graphicsLayer()
                     .background(MaterialTheme.colorScheme.surface)
             ) {
                 Row(
@@ -362,6 +362,8 @@ fun OrderFormScreen(
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = WorkshopOrangeAccent,
+                                    maxLines = 1,
+                                    softWrap = false,
                                     modifier = Modifier
                                         .background(
                                             WorkshopOrangeAccent.copy(alpha = 0.2f).compositeOver(MaterialTheme.colorScheme.surface),
@@ -578,7 +580,7 @@ fun OrderFormScreen(
                                 customerAndVehicleItems(
                                     order = draft,
                                     existingOrders = ordersForCategories,
-                                    onOrderChange = { updateDraft(it) },
+                                    onOrderChange = onUpdateOrder,
                                     onNotifyMessage = onNotifyMessage,
                                     validation = validationResult,
                                     isWide = isWideContent,
@@ -587,7 +589,7 @@ fun OrderFormScreen(
                                 )
                                 insuranceAndSurveyorItems(
                                     order = draft,
-                                    onOrderChange = { updateDraft(it) },
+                                    onOrderChange = onUpdateOrder,
                                     onNotifyMessage = onNotifyMessage,
                                     validation = validationResult,
                                     isCompactWidth = isCompactWidth,
@@ -595,7 +597,7 @@ fun OrderFormScreen(
                                 )
                                 customerFollowUpItems(
                                     order = draft,
-                                    onOrderChange = { updateDraft(it) },
+                                    onOrderChange = onUpdateOrder,
                                     onNotifyMessage = onNotifyMessage,
                                     isCompactWidth = isCompactWidth,
                                     isDark = isDark
@@ -868,14 +870,15 @@ fun OrderFormScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(StickyHeaderBrush)
+                .graphicsLayer()
+                .background(HeaderSlateBottom)
                 .let { if (isImeOpen) it else it.navigationBarsPadding() }
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(2.5.dp)
-                    .background(StaticWorkshopAccentBrush)
+                    .height(2.dp)
+                    .background(WorkshopRed)
             )
                 if (compactImeChrome) {
                     Row(
@@ -888,7 +891,7 @@ fun OrderFormScreen(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .background(TotalYellowBrush, RoundedCornerShape(7.dp))
+                                .background(WorkshopYellow, FormTotalChipShape)
                                 .padding(horizontal = 8.dp, vertical = 5.dp)
                         ) {
                             Text(
@@ -899,7 +902,9 @@ fun OrderFormScreen(
                                 },
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = WorkshopBlack
+                                color = WorkshopBlack,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
 
@@ -908,7 +913,7 @@ fun OrderFormScreen(
                             modifier = Modifier
                                 .heightIn(min = 34.dp)
                                 .background(
-                                    brush = if (!isBusy) SaveActiveBrush else SaveBusyBrush,
+                                    color = if (!isBusy) WorkshopRed else Color.Gray,
                                     shape = FormButtonShape8
                                 )
                                 .clickable(enabled = !isBusy) { triggerSave(closeAfterSave = false) }
@@ -973,8 +978,8 @@ fun OrderFormScreen(
                         Box(
                             modifier = Modifier
                                 .background(
-                                    TotalYellowBrush,
-                                    RoundedCornerShape(7.dp)
+                                    WorkshopYellow,
+                                    FormTotalChipShape
                                 )
                         ) {
                             Column(modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)) {
@@ -1034,7 +1039,7 @@ fun OrderFormScreen(
                                 .weight(1f)
                                 .heightIn(min = 44.dp)
                                 .background(
-                                    brush = if (!isBusy) SaveActiveBrush else SaveBusyBrush,
+                                    color = if (!isBusy) WorkshopRed else Color.Gray,
                                     shape = FormButtonShape9
                                 )
                                 .clickable(enabled = !isBusy) { triggerSave(closeAfterSave = false) }

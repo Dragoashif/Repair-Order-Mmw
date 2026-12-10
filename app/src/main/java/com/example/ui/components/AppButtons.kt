@@ -31,19 +31,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.SolidColor
 import com.example.ui.theme.Dimens
 import com.example.ui.theme.WorkshopBlack
 import com.example.ui.theme.WorkshopOrangeAccent
 import com.example.ui.theme.WorkshopRed
 import com.example.ui.theme.WorkshopYellow
 
-val PrimaryActionGradientBrush: Brush = Brush.horizontalGradient(
-    colors = listOf(WorkshopYellow, WorkshopOrangeAccent)
-)
+val PrimaryActionGradientBrush: Brush = SolidColor(WorkshopYellow)
 
-val PrimaryDisabledGradientBrush: Brush = Brush.horizontalGradient(
-    colors = listOf(Color(0xFF8A8E99), Color(0xFF6B707C))
-)
+val PrimaryDisabledGradientBrush: Brush = SolidColor(Color(0xFF7B808C))
+
+private val PrimaryEnabledBg = WorkshopYellow
+private val PrimaryDisabledBg = Color(0xFF7B808C)
 
 private val AppButtonShape = RoundedCornerShape(9.dp)
 
@@ -60,13 +61,14 @@ fun PrimaryButton(
 ) {
     val minHeight = if (isCompact) Dimens.ButtonHeightPhone else Dimens.ButtonHeightTablet
     val taggedModifier = if (testTag != null) modifier.testTag(testTag) else modifier
-    val bgBrush = if (enabled) PrimaryActionGradientBrush else PrimaryDisabledGradientBrush
+    val bgColor = if (enabled) PrimaryEnabledBg else PrimaryDisabledBg
     val resolvedContentColor = if (enabled) contentColor else Color(0xFFE5E8EE)
 
     Box(
         modifier = taggedModifier
             .defaultMinSize(minHeight = minHeight)
-            .background(bgBrush, AppButtonShape)
+            .background(bgColor, AppButtonShape)
+            .border(1.dp, if (enabled) WorkshopOrangeAccent else Color(0xFF5D626E), AppButtonShape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
@@ -113,34 +115,38 @@ fun SecondaryButton(
     val minHeight = if (isCompact) Dimens.ButtonHeightPhone else Dimens.ButtonHeightTablet
     val taggedModifier = if (testTag != null) modifier.testTag(testTag) else modifier
 
-    OutlinedButton(
-        onClick = onClick,
-        enabled = enabled,
-        shape = AppButtonShape,
-        border = BorderStroke(1.dp, borderColor),
-        colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = containerColor,
-            contentColor = contentColor
-        ),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-        modifier = taggedModifier.defaultMinSize(minHeight = minHeight)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = taggedModifier
+            .defaultMinSize(minHeight = minHeight)
+            .background(containerColor, AppButtonShape)
+            .border(1.dp, borderColor, AppButtonShape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
-        if (leadingIcon != null) {
-            Icon(
-                imageVector = leadingIcon,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            if (leadingIcon != null) {
+                Icon(
+                    imageVector = leadingIcon,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+            }
+            Text(
+                text = text,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = contentColor,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
             )
-            Spacer(modifier = Modifier.width(6.dp))
         }
-        Text(
-            text = text,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }
 

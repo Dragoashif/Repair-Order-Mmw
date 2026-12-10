@@ -39,15 +39,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.OrderCardUiModel
@@ -193,7 +191,7 @@ fun RepairOrderSummaryCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 148.dp)
+            .graphicsLayer()
             .background(cardSurface, CardShape10)
             .border(borderWidthDp, cardBorderColor, CardShape10)
             .clickable(onClick = onCardClick)
@@ -315,8 +313,12 @@ fun RepairOrderSummaryCard(
 
         Spacer(modifier = Modifier.height(5.dp))
 
-        // Primary badges & tab shortcuts: [Work Status] [Payment Status] [Work] [Pay] [Copy]
-        FastWrapRow(horizontalGap = 5.dp, verticalGap = 4.dp) {
+        // Row 1: status dropdown + payment badge (+ follow-up badge if active)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
             Box {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -332,7 +334,9 @@ fun RepairOrderSummaryCard(
                         text = uiModel.workStatusLabel,
                         color = uiModel.workStatusTextColor,
                         fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
                     )
                     Icon(
                         imageVector = Icons.Default.KeyboardArrowDown,
@@ -381,58 +385,162 @@ fun RepairOrderSummaryCard(
                 color = uiModel.paymentStatusTextColor,
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false,
                 modifier = Modifier
                     .background(uiModel.paymentStatusBgColor, CardPill7)
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             )
 
+            if (uiModel.showFollowUp) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .background(uiModel.followUpBgColor, CardPill7)
+                        .padding(horizontal = 6.dp, vertical = 4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.NotificationsActive,
+                        contentDescription = null,
+                        tint = uiModel.followUpTextColor,
+                        modifier = Modifier.size(11.dp)
+                    )
+                    Text(
+                        text = uiModel.followUpLabel,
+                        color = uiModel.followUpTextColor,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(5.dp))
+
+        // Row 2: Work, Pay, Receipt, Copy — 4 equal-width, same-height buttons
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                horizontalArrangement = Arrangement.Center,
                 modifier = Modifier
-                    .heightIn(min = 26.dp)
+                    .weight(1f)
+                    .height(32.dp)
                     .background(surfaceVariant, CardPill6)
                     .clickable(onClick = onWorkClick)
-                    .padding(horizontal = 7.dp, vertical = 3.dp)
+                    .padding(horizontal = 4.dp)
             ) {
                 Icon(
                     imageVector = Icons.Default.Build,
                     contentDescription = "Open Work tab",
                     tint = onSurfaceVariant,
-                    modifier = Modifier.size(11.dp)
+                    modifier = Modifier.size(12.dp)
                 )
-                Text("Work", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = onSurface)
+                Spacer(modifier = Modifier.width(3.dp))
+                Text(
+                    text = "Work",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = onSurface,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                horizontalArrangement = Arrangement.Center,
                 modifier = Modifier
-                    .heightIn(min = 26.dp)
+                    .weight(1f)
+                    .height(32.dp)
                     .background(surfaceVariant, CardPill6)
                     .clickable(onClick = onPayClick)
-                    .padding(horizontal = 7.dp, vertical = 3.dp)
+                    .padding(horizontal = 4.dp)
             ) {
                 Icon(
                     imageVector = Icons.Default.Payments,
                     contentDescription = "Open Payments tab",
                     tint = onSurfaceVariant,
-                    modifier = Modifier.size(11.dp)
+                    modifier = Modifier.size(12.dp)
                 )
-                Text("Pay", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = onSurface)
+                Spacer(modifier = Modifier.width(3.dp))
+                Text(
+                    text = "Pay",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = onSurface,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
 
-            Icon(
-                imageVector = Icons.Default.ContentCopy,
-                contentDescription = "Duplicate order ${uiModel.orderNoDisplay}",
-                tint = onSurfaceVariant,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
                 modifier = Modifier
-                    .size(26.dp)
+                    .weight(1f)
+                    .height(32.dp)
+                    .background(if (isDark) ReceiptBgDarkTint else ReceiptBgLightTint, CardPill6)
+                    .border(1.dp, if (isDark) ReceiptBorderDarkTint else ReceiptBorderLightTint, CardPill6)
+                    .clickable(onClick = onReceiptClick)
+                    .padding(horizontal = 4.dp)
+                    .testTag("card_receipt_btn_$orderKeyLabel")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Print,
+                    contentDescription = "Print Receipt ${uiModel.orderNoDisplay}",
+                    tint = if (isDark) WorkshopYellow else WorkshopBlack,
+                    modifier = Modifier.size(12.dp)
+                )
+                Spacer(modifier = Modifier.width(3.dp))
+                Text(
+                    text = "Receipt",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (isDark) WorkshopYellow else WorkshopBlack,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(32.dp)
                     .background(surfaceVariant, CardPill6)
                     .clickable(onClick = onDuplicateClick)
-                    .padding(7.dp)
+                    .padding(horizontal = 4.dp)
                     .testTag("card_duplicate_btn_$orderKeyLabel")
-            )
+            ) {
+                Icon(
+                    imageVector = Icons.Default.ContentCopy,
+                    contentDescription = "Duplicate order ${uiModel.orderNoDisplay}",
+                    tint = onSurfaceVariant,
+                    modifier = Modifier.size(12.dp)
+                )
+                Spacer(modifier = Modifier.width(3.dp))
+                Text(
+                    text = "Copy",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = onSurface,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
 
         // Work task progress indicator
@@ -480,131 +588,129 @@ fun RepairOrderSummaryCard(
             }
         }
 
-        Spacer(modifier = Modifier.height(5.dp))
-
-        // Quick action row: [FollowUp] [Mark Paid] [Receipt] [Call] [WhatsApp]
-        FastWrapRow(horizontalGap = 5.dp, verticalGap = 4.dp) {
-            if (uiModel.showFollowUp) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier
-                        .background(uiModel.followUpBgColor, CardPill7)
-                        .padding(horizontal = 7.dp, vertical = 4.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.NotificationsActive,
-                        contentDescription = null,
-                        tint = uiModel.followUpTextColor,
-                        modifier = Modifier.size(12.dp)
-                    )
-                    Text(
-                        text = uiModel.followUpLabel,
-                        color = uiModel.followUpTextColor,
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-
-            if (uiModel.showMarkPaid) {
-                val greenTint = if (isDark) StatusGreenDark else StatusGreenLight
-                Box {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                        modifier = Modifier
-                            .heightIn(min = 28.dp)
-                            .background(if (isDark) MarkPaidBgDark else MarkPaidBgLight, CardPill7)
-                            .border(1.dp, greenTint, CardPill7)
-                            .clickable(onClick = onMarkPaidMenuOpenClick)
-                            .padding(horizontal = 7.dp, vertical = 3.dp)
-                            .testTag("card_mark_paid_$orderKeyLabel")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.CheckCircle,
-                            contentDescription = null,
-                            tint = greenTint,
-                            modifier = Modifier.size(12.dp)
-                        )
-                        Text(
-                            text = "Mark Paid",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = greenTint
-                        )
-                    }
-                    if (isMarkPaidMenuOpen) {
-                        DropdownMenu(
-                            expanded = true,
-                            onDismissRequest = onDismissMarkPaidMenu
+        // Row 3 (only when relevant): Mark Paid, Call, WhatsApp as equal-width buttons
+        if (uiModel.showMarkPaid || uiModel.phone.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(5.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (uiModel.showMarkPaid) {
+                    val greenTint = if (isDark) StatusGreenDark else StatusGreenLight
+                    Box(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(32.dp)
+                                .background(if (isDark) MarkPaidBgDark else MarkPaidBgLight, CardPill7)
+                                .border(1.dp, greenTint, CardPill7)
+                                .clickable(onClick = onMarkPaidMenuOpenClick)
+                                .padding(horizontal = 4.dp)
+                                .testTag("card_mark_paid_$orderKeyLabel")
                         ) {
-                            uiModel.markPaidLabels.forEach { (mode, labelText) ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = labelText,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                    },
-                                    onClick = {
-                                        onDismissMarkPaidMenu()
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        onMarkPaid(orderId, mode)
-                                    }
-                                )
+                            Icon(
+                                imageVector = Icons.Default.CheckCircle,
+                                contentDescription = null,
+                                tint = greenTint,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Text(
+                                text = "Mark Paid",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = greenTint,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (isMarkPaidMenuOpen) {
+                            DropdownMenu(
+                                expanded = true,
+                                onDismissRequest = onDismissMarkPaidMenu
+                            ) {
+                                uiModel.markPaidLabels.forEach { (mode, labelText) ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = labelText,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        },
+                                        onClick = {
+                                            onDismissMarkPaidMenu()
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            onMarkPaid(orderId, mode)
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier
-                    .heightIn(min = 28.dp)
-                    .background(if (isDark) ReceiptBgDarkTint else ReceiptBgLightTint, CardPill7)
-                    .border(1.dp, if (isDark) ReceiptBorderDarkTint else ReceiptBorderLightTint, CardPill7)
-                    .clickable(onClick = onReceiptClick)
-                    .padding(horizontal = 8.dp, vertical = 3.dp)
-                    .testTag("card_receipt_btn_$orderKeyLabel")
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Print,
-                    contentDescription = "Print Receipt ${uiModel.orderNoDisplay}",
-                    tint = if (isDark) WorkshopYellow else WorkshopBlack,
-                    modifier = Modifier.size(13.dp)
-                )
-                Text(
-                    text = "Receipt",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (isDark) WorkshopYellow else WorkshopBlack
-                )
-            }
+                if (uiModel.phone.isNotEmpty()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(32.dp)
+                            .background(surfaceVariant, CardPill7)
+                            .clickable(onClick = onCallClick)
+                            .padding(horizontal = 4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Call,
+                            contentDescription = "Call ${uiModel.customerNameDisplay}",
+                            tint = primaryColor,
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Spacer(modifier = Modifier.width(3.dp))
+                        Text(
+                            text = "Call",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = primaryColor,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
 
-            if (uiModel.phone.isNotEmpty()) {
-                Icon(
-                    imageVector = Icons.Default.Call,
-                    contentDescription = "Call ${uiModel.customerNameDisplay}",
-                    tint = primaryColor,
-                    modifier = Modifier
-                        .size(28.dp)
-                        .background(surfaceVariant, CardPill7)
-                        .clickable(onClick = onCallClick)
-                        .padding(7.dp)
-                )
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.Chat,
-                    contentDescription = "WhatsApp ${uiModel.customerNameDisplay}",
-                    tint = if (isDark) StatusGreenDark else StatusGreenLight,
-                    modifier = Modifier
-                        .size(28.dp)
-                        .background(if (isDark) MarkPaidBgDark else MarkPaidBgLight, CardPill7)
-                        .clickable(onClick = onWhatsAppClick)
-                        .padding(7.dp)
-                )
+                    val waTint = if (isDark) StatusGreenDark else StatusGreenLight
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(32.dp)
+                            .background(if (isDark) MarkPaidBgDark else MarkPaidBgLight, CardPill7)
+                            .clickable(onClick = onWhatsAppClick)
+                            .padding(horizontal = 4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Chat,
+                            contentDescription = "WhatsApp ${uiModel.customerNameDisplay}",
+                            tint = waTint,
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Spacer(modifier = Modifier.width(3.dp))
+                        Text(
+                            text = "WhatsApp",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = waTint,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
         }
 
@@ -668,79 +774,6 @@ fun RepairOrderSummaryCard(
             Text(text = uiModel.totalAnnotated)
             Text(text = uiModel.paidAnnotated)
             Text(text = uiModel.dueAnnotated)
-        }
-    }
-}
-
-/**
- * Lightweight single-pass wrapping Row using raw [Layout] (measures each child strictly once,
- * avoids FlowRow's multi-pass intrinsic overhead while guaranteeing zero text clipping/ellipsis).
- */
-@Composable
-private inline fun FastWrapRow(
-    modifier: Modifier = Modifier,
-    horizontalGap: Dp = 5.dp,
-    verticalGap: Dp = 4.dp,
-    spaceBetweenSingleRow: Boolean = false,
-    content: @Composable () -> Unit
-) {
-    Layout(
-        content = content,
-        modifier = modifier.fillMaxWidth()
-    ) { measurables, constraints ->
-        val hGapPx = horizontalGap.roundToPx()
-        val vGapPx = verticalGap.roundToPx()
-        val maxWidth = constraints.maxWidth
-        val childConstraints = constraints.copy(minWidth = 0, minHeight = 0)
-
-        val placeables = ArrayList<Placeable>(measurables.size)
-        for (i in measurables.indices) {
-            placeables.add(measurables[i].measure(childConstraints))
-        }
-
-        if (placeables.isEmpty()) {
-            return@Layout layout(maxWidth, 0) {}
-        }
-
-        val xPositions = IntArray(placeables.size)
-        val yPositions = IntArray(placeables.size)
-        var curX = 0
-        var curY = 0
-        var rowHeight = 0
-        var rowCount = 1
-        var rowWidthSum = 0
-
-        for (i in placeables.indices) {
-            val p = placeables[i]
-            val needed = if (curX == 0) p.width else curX + hGapPx + p.width
-            if (curX > 0 && needed > maxWidth) {
-                curY += rowHeight + vGapPx
-                curX = 0
-                rowHeight = 0
-                rowCount++
-            }
-            xPositions[i] = curX
-            yPositions[i] = curY
-            rowWidthSum += p.width
-            curX += p.width + hGapPx
-            if (p.height > rowHeight) rowHeight = p.height
-        }
-
-        if (spaceBetweenSingleRow && rowCount == 1 && placeables.size > 1 && maxWidth > rowWidthSum) {
-            val extraGap = (maxWidth - rowWidthSum) / (placeables.size - 1)
-            var x = 0
-            for (i in placeables.indices) {
-                xPositions[i] = x
-                x += placeables[i].width + extraGap
-            }
-        }
-
-        val totalHeight = (curY + rowHeight).coerceAtLeast(constraints.minHeight)
-        layout(maxWidth, totalHeight) {
-            for (i in placeables.indices) {
-                val p = placeables[i]
-                p.placeRelative(xPositions[i], yPositions[i])
-            }
         }
     }
 }

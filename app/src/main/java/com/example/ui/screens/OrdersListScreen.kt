@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,13 +19,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.lazy.items as listItems
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -37,6 +35,7 @@ import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -49,8 +48,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
@@ -65,6 +64,7 @@ import com.example.model.OrdersFeedUiState
 import com.example.model.WorkStatus
 import com.example.ui.components.AllCaughtUpArt
 import com.example.ui.components.EmptyBoxArt
+import com.example.ui.components.EqualHeightRow
 import com.example.ui.components.OrdersLoadingSkeleton
 import com.example.ui.components.PrimaryButton
 import com.example.ui.components.RepairOrderSummaryCard
@@ -74,15 +74,12 @@ import com.example.ui.components.WorkshopEmptyStateView
 import com.example.ui.components.WorkshopLiveTrackerCard
 import com.example.ui.theme.Dimens
 import com.example.ui.theme.HeaderSlateBottom
-import com.example.ui.theme.HeaderSlateTop
 import com.example.ui.theme.StatusAmberTextLight
 import com.example.ui.theme.WorkshopBlack
 import com.example.ui.theme.WorkshopOrangeAccent
 import com.example.ui.theme.WorkshopRed
 import com.example.ui.theme.WorkshopYellow
 import com.example.viewmodel.OrderDetailTab
-
-private val PrintTopBrush = Brush.horizontalGradient(listOf(HeaderSlateTop, HeaderSlateBottom))
 
 private val Shape9 = RoundedCornerShape(9.dp)
 private val Shape8 = RoundedCornerShape(8.dp)
@@ -129,7 +126,7 @@ fun OrdersListScreen(
     val isNarrow = maxWidthDp < 370.dp
     val isPhone = maxWidthDp < 600.dp
 
-    val gridState = rememberLazyGridState()
+    val listState = rememberLazyListState()
 
     val onRequestStatusMenu = remember { { id: String? -> activeStatusMenuOrderId = id } }
     val onRequestMarkPaidMenu = remember { { id: String? -> activeMarkPaidMenuOrderId = id } }
@@ -209,153 +206,160 @@ fun OrdersListScreen(
                                 )
                             }
                         } else {
-                            LazyVerticalGrid(
-                                state = gridState,
-                                columns = GridCells.Adaptive(minSize = 340.dp),
-                                verticalArrangement = Arrangement.spacedBy(Dimens.ItemSpacing),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                contentPadding = PaddingValues(bottom = if (isPhone) 84.dp else 16.dp),
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .testTag("orders_list")
-                            ) {
-                                item(
-                                    key = "tracker",
-                                    contentType = "header",
-                                    span = { GridItemSpan(maxLineSpan) }
-                                ) {
-                                    WorkshopLiveTrackerCard(
-                                        stats = feedState.dashboardMetrics,
-                                        visibleOrdersCount = feedState.uiModels.size,
-                                        pinnedCount = feedState.pinnedCount,
-                                        selectedFilter = selectedStatusFilter,
-                                        onSelectFilter = onSelectStatusFilter
-                                    )
+                            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                                val columns = kotlin.math.max(1, (maxWidth / 340.dp).toInt())
+                                val orderRows = remember(feedState.uiModels, columns) {
+                                    feedState.uiModels.chunked(columns)
                                 }
-
-                                if (showTipBanner) {
+                                LazyColumn(
+                                    state = listState,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    contentPadding = PaddingValues(bottom = if (isPhone) 84.dp else 16.dp),
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .testTag("orders_list")
+                                ) {
                                     item(
-                                        key = "tip_banner",
-                                        contentType = "tip_banner",
-                                        span = { GridItemSpan(maxLineSpan) }
+                                        key = "tracker",
+                                        contentType = "header"
                                     ) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .background(
-                                                    if (isDark) Color(0xFF212634) else Color(0xFFFFF8E1),
-                                                    Dimens.CardShape
-                                                )
-                                                .border(1.dp, WorkshopOrangeAccent, Dimens.CardShape)
-                                                .padding(horizontal = 10.dp, vertical = 6.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        WorkshopLiveTrackerCard(
+                                            stats = feedState.dashboardMetrics,
+                                            visibleOrdersCount = feedState.uiModels.size,
+                                            pinnedCount = feedState.pinnedCount,
+                                            selectedFilter = selectedStatusFilter,
+                                            onSelectFilter = onSelectStatusFilter
+                                        )
+                                    }
+
+                                    if (showTipBanner) {
+                                        item(
+                                            key = "tip_banner",
+                                            contentType = "tip_banner"
                                         ) {
-                                            Text(
-                                                text = "Tap any card to open. Use Work, Pay and Receipt for quick actions.",
-                                                fontSize = 11.5.sp,
-                                                fontWeight = FontWeight.Medium,
-                                                color = MaterialTheme.colorScheme.onSurface,
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            TextButton(
-                                                onClick = onDismissTipBanner,
-                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                                                modifier = Modifier.heightIn(min = 32.dp)
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .background(
+                                                        if (isDark) Color(0xFF212634) else Color(0xFFFFF8E1),
+                                                        Dimens.CardShape
+                                                    )
+                                                    .border(1.dp, WorkshopOrangeAccent, Dimens.CardShape)
+                                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
                                             ) {
-                                                Text("Got it", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                                                Text(
+                                                    text = "Tap any card to open. Use Work, Pay and Receipt for quick actions.",
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                TextButton(
+                                                    onClick = onDismissTipBanner,
+                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                                    modifier = Modifier.heightIn(min = 32.dp)
+                                                ) {
+                                                    Text("Got it", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                                                }
                                             }
                                         }
                                     }
-                                }
 
-                                item(
-                                    key = "filters",
-                                    contentType = "filters",
-                                    span = { GridItemSpan(maxLineSpan) }
-                                ) {
-                                    OrdersFilterChipsRow(
-                                        selectedStatusFilter = selectedStatusFilter,
-                                        onSelectStatusFilter = onSelectStatusFilter
-                                    )
-                                }
-
-                                if (feedState.hiddenSearchMatchCount > 0) {
                                     item(
-                                        key = "hidden_matches",
-                                        contentType = "warning_banner",
-                                        span = { GridItemSpan(maxLineSpan) }
+                                        key = "filters",
+                                        contentType = "filters"
                                     ) {
-                                        HiddenSearchMatchesBanner(
+                                        OrdersFilterChipsRow(
                                             selectedStatusFilter = selectedStatusFilter,
-                                            hiddenSearchMatchCount = feedState.hiddenSearchMatchCount,
-                                            isDark = isDark,
-                                            onShowAll = onShowAllFilter
+                                            onSelectStatusFilter = onSelectStatusFilter
                                         )
                                     }
-                                }
 
-                                if (feedState.uiModels.isEmpty()) {
-                                    item(
-                                        key = "empty_filtered",
-                                        contentType = "empty_state",
-                                        span = { GridItemSpan(maxLineSpan) }
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(vertical = 18.dp),
-                                            contentAlignment = Alignment.Center
+                                    if (feedState.hiddenSearchMatchCount > 0) {
+                                        item(
+                                            key = "hidden_matches",
+                                            contentType = "warning_banner"
                                         ) {
-                                            val isAllCaughtUpFilter = selectedStatusFilter == OrderListFilter.PENDING_WORK ||
-                                                selectedStatusFilter == OrderListFilter.DUE_UNPAID ||
-                                                selectedStatusFilter == WorkStatus.IN_PROGRESS.label
-                                            WorkshopEmptyStateView(
-                                                title = if (feedState.hiddenSearchMatchCount > 0) {
-                                                    "Matches exist in other filters"
-                                                } else {
-                                                    "No matching repair orders"
-                                                },
-                                                subtitle = "Reset filters or clear the search text to view all orders.",
-                                                art = {
-                                                    if (isAllCaughtUpFilter) AllCaughtUpArt() else EmptyBoxArt()
-                                                },
-                                                action = {
-                                                    OutlinedButton(
-                                                        onClick = onClearFiltersAndSearch,
-                                                        shape = Shape9
-                                                    ) {
-                                                        Icon(Icons.Default.FilterAltOff, contentDescription = null, modifier = Modifier.size(16.dp))
-                                                        Spacer(modifier = Modifier.width(6.dp))
-                                                        Text("Clear Filters", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
-                                                    }
-                                                }
+                                            HiddenSearchMatchesBanner(
+                                                selectedStatusFilter = selectedStatusFilter,
+                                                hiddenSearchMatchCount = feedState.hiddenSearchMatchCount,
+                                                isDark = isDark,
+                                                onShowAll = onShowAllFilter
                                             )
                                         }
                                     }
-                                } else {
-                                    items(
-                                        items = feedState.uiModels,
-                                        key = { it.orderId },
-                                        contentType = { "order_card" }
-                                    ) { uiModel ->
-                                        RepairOrderSummaryCard(
-                                            uiModel = uiModel,
-                                            isDark = isDark,
-                                            isSelectedInTablet = selectedOrderIdForHighlight == uiModel.orderId,
-                                            isStatusMenuOpen = activeStatusMenuOrderId == uiModel.orderId,
-                                            isMarkPaidMenuOpen = activeMarkPaidMenuOrderId == uiModel.orderId,
-                                            onRequestStatusMenu = onRequestStatusMenu,
-                                            onRequestMarkPaidMenu = onRequestMarkPaidMenu,
-                                            onOpenTab = onOpenOrder,
-                                            onDuplicate = onDuplicateOrder,
-                                            onTogglePin = onTogglePin,
-                                            onQuickStatusChange = onQuickStatusChange,
-                                            onMarkPaid = onMarkOrderPaid,
-                                            onOpenReceiptScreen = onOpenReceiptScreen,
-                                            onNotifyMessage = onNotifyMessage
-                                        )
+
+                                    if (feedState.uiModels.isEmpty()) {
+                                        item(
+                                            key = "empty_filtered",
+                                            contentType = "empty_state"
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(vertical = 18.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                val isAllCaughtUpFilter = selectedStatusFilter == OrderListFilter.PENDING_WORK ||
+                                                    selectedStatusFilter == OrderListFilter.DUE_UNPAID ||
+                                                    selectedStatusFilter == WorkStatus.IN_PROGRESS.label
+                                                WorkshopEmptyStateView(
+                                                    title = if (feedState.hiddenSearchMatchCount > 0) {
+                                                        "Matches exist in other filters"
+                                                    } else {
+                                                        "No matching repair orders"
+                                                    },
+                                                    subtitle = "Reset filters or clear the search text to view all orders.",
+                                                    art = {
+                                                        if (isAllCaughtUpFilter) AllCaughtUpArt() else EmptyBoxArt()
+                                                    },
+                                                    action = {
+                                                        OutlinedButton(
+                                                            onClick = onClearFiltersAndSearch,
+                                                            shape = Shape9
+                                                        ) {
+                                                            Icon(Icons.Default.FilterAltOff, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                            Spacer(modifier = Modifier.width(6.dp))
+                                                            Text("Clear Filters", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                                                        }
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    } else {
+                                        items(
+                                            items = orderRows,
+                                            key = { row -> "row_${row.first().orderId}_$columns" },
+                                            contentType = { "order_row" }
+                                        ) { rowItems ->
+                                            EqualHeightRow(
+                                                items = rowItems,
+                                                columns = columns,
+                                                horizontalSpacing = 8.dp
+                                            ) { uiModel ->
+                                                RepairOrderSummaryCard(
+                                                    uiModel = uiModel,
+                                                    isDark = isDark,
+                                                    isSelectedInTablet = selectedOrderIdForHighlight == uiModel.orderId,
+                                                    isStatusMenuOpen = activeStatusMenuOrderId == uiModel.orderId,
+                                                    isMarkPaidMenuOpen = activeMarkPaidMenuOrderId == uiModel.orderId,
+                                                    onRequestStatusMenu = onRequestStatusMenu,
+                                                    onRequestMarkPaidMenu = onRequestMarkPaidMenu,
+                                                    onOpenTab = onOpenOrder,
+                                                    onDuplicate = onDuplicateOrder,
+                                                    onTogglePin = onTogglePin,
+                                                    onQuickStatusChange = onQuickStatusChange,
+                                                    onMarkPaid = onMarkOrderPaid,
+                                                    onOpenReceiptScreen = onOpenReceiptScreen,
+                                                    onNotifyMessage = onNotifyMessage
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -370,9 +374,16 @@ fun OrdersListScreen(
                 onClick = onNewOrder,
                 containerColor = WorkshopRed,
                 contentColor = Color.White,
+                elevation = FloatingActionButtonDefaults.elevation(
+                    defaultElevation = 0.dp,
+                    pressedElevation = 0.dp,
+                    focusedElevation = 0.dp,
+                    hoveredElevation = 0.dp
+                ),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(16.dp)
+                    .graphicsLayer()
                     .testTag("new_order_button")
             ) {
                 Row(
@@ -445,8 +456,15 @@ private fun OrdersActionHeader(
     onOpenFirstReceipt: () -> Unit
 ) {
     var exportMenuExpanded by remember { mutableStateOf(false) }
+    val actionSurface = MaterialTheme.colorScheme.surface
+    val actionBorder = MaterialTheme.colorScheme.outlineVariant
+    val actionContentColor = MaterialTheme.colorScheme.onSurface
 
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer()
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -470,33 +488,38 @@ private fun OrdersActionHeader(
             }
         }
 
-        Spacer(modifier = Modifier.height(3.dp))
+        Spacer(modifier = Modifier.height(4.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Box(modifier = Modifier.weight(1f)) {
-                OutlinedButton(
-                    onClick = { exportMenuExpanded = true },
-                    shape = Shape8,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 32.dp)
+                        .height(34.dp)
+                        .background(actionSurface, Shape8)
+                        .border(1.dp, actionBorder, Shape8)
+                        .clickable { exportMenuExpanded = true }
+                        .padding(horizontal = 6.dp)
                         .testTag("export_backup_button")
                 ) {
                     Icon(
                         imageVector = Icons.Default.Download,
                         contentDescription = null,
-                        modifier = Modifier.size(13.dp)
+                        tint = actionContentColor,
+                        modifier = Modifier.size(14.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = "Export",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
+                        color = actionContentColor,
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis
@@ -542,60 +565,64 @@ private fun OrdersActionHeader(
                 }
             }
 
-            OutlinedButton(
-                onClick = onImportBackup,
-                shape = Shape8,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 32.dp)
+                    .height(34.dp)
+                    .background(actionSurface, Shape8)
+                    .border(1.dp, actionBorder, Shape8)
+                    .clickable(onClick = onImportBackup)
+                    .padding(horizontal = 6.dp)
                     .testTag("import_backup_button")
             ) {
                 Icon(
                     imageVector = Icons.Default.Upload,
                     contentDescription = null,
-                    modifier = Modifier.size(13.dp)
+                    tint = actionContentColor,
+                    modifier = Modifier.size(14.dp)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
                     text = "Import",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
+                    color = actionContentColor,
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis
                 )
             }
 
-            Box(
-                contentAlignment = Alignment.Center,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 32.dp)
-                    .background(PrintTopBrush, Shape8)
+                    .height(34.dp)
+                    .background(HeaderSlateBottom, Shape8)
+                    .border(1.dp, HeaderSlateBottom, Shape8)
                     .clickable(onClick = onOpenFirstReceipt)
-                    .padding(horizontal = 6.dp, vertical = 5.dp)
+                    .padding(horizontal = 6.dp)
                     .testTag("main_print_screen_button")
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.Print,
-                        contentDescription = null,
-                        tint = WorkshopYellow,
-                        modifier = Modifier.size(13.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "Receipt",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = WorkshopYellow,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Default.Print,
+                    contentDescription = null,
+                    tint = WorkshopYellow,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = "Receipt",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = WorkshopYellow,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }
@@ -617,7 +644,7 @@ private fun OrdersFilterChipsRow(
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        listItems(
+        items(
             items = OrderListFilter.chips,
             key = { it },
             contentType = { "filter_chip" }

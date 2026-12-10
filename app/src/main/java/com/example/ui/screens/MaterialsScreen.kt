@@ -1,12 +1,6 @@
 package com.example.ui.screens
 
 import android.content.Intent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -15,9 +9,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,10 +24,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items as gridItems
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items as listItems
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -78,9 +72,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -98,12 +92,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.R
-import com.example.model.MaterialCalculatorLine
-import com.example.model.MaterialItem
-import com.example.model.MaterialSizeKind
-import com.example.model.RepairOrder
-import com.example.model.UNCATEGORIZED_CATEGORY
-import com.example.model.VendorCatalogState
 import com.example.domain.calculator.collectAllVendorCategories
 import com.example.domain.calculator.formatInr
 import com.example.domain.calculator.formatQty
@@ -112,14 +100,23 @@ import com.example.domain.calculator.isSizeAllowedForKind
 import com.example.domain.calculator.parseAmount
 import com.example.domain.calculator.roundCurrency
 import com.example.domain.calculator.sanitizeMaterialForSizeKind
+import com.example.model.MaterialCalculatorLine
+import com.example.model.MaterialCardUiModel
+import com.example.model.MaterialFeedEntry
+import com.example.model.MaterialItem
+import com.example.model.MaterialSizeKind
+import com.example.model.RepairOrder
+import com.example.model.UNCATEGORIZED_CATEGORY
+import com.example.model.VendorCatalogState
 import com.example.ui.components.EmptyBoxArt
+import com.example.ui.components.EqualHeightRow
+import com.example.ui.components.FastWrapRow
 import com.example.ui.components.MaterialHardwareVectorBadge
 import com.example.ui.components.PulsingLiveDot
 import com.example.ui.components.StreamlinedSearchBar
 import com.example.ui.components.WorkshopDropdownField
 import com.example.ui.components.WorkshopEmptyStateView
 import com.example.ui.components.WorkshopTextField
-import com.example.ui.components.animatedDarkHeaderGlow
 import com.example.ui.components.copyToClipboardWithToast
 import com.example.ui.theme.Dimens
 import com.example.ui.theme.HeaderSlateBottom
@@ -129,12 +126,17 @@ import com.example.ui.theme.WorkshopBlack
 import com.example.ui.theme.WorkshopOrangeAccent
 import com.example.ui.theme.WorkshopRed
 import com.example.ui.theme.WorkshopYellow
+import com.example.viewmodel.OrdersViewModel
 import java.util.Locale
 
 private val MatCardShape = Dimens.CardShape
 private val MatItemShape = Dimens.CardShape
 private val MatPillShape = RoundedCornerShape(8.dp)
-private val MatActionBrush = Brush.horizontalGradient(listOf(WorkshopRed, WorkshopOrangeAccent))
+private val MatActionShape = RoundedCornerShape(9.dp)
+private val MatButtonShape = RoundedCornerShape(7.dp)
+private val MatBadgeShape5 = RoundedCornerShape(5.dp)
+private val MatBadgeShape6 = RoundedCornerShape(6.dp)
+private val MatHeaderBorderColor = Color(0xFF33394A)
 
 @Composable
 fun MaterialsScreen(
@@ -152,7 +154,8 @@ fun MaterialsScreen(
     onRenameSizePreset: (MaterialSizeKind, String, String) -> Unit,
     onDeleteSizePreset: (MaterialSizeKind, String) -> Unit,
     onNotifyMessage: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    materialFeedEntries: List<MaterialFeedEntry> = emptyList()
 ) {
     val haptic = LocalHapticFeedback.current
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -166,6 +169,19 @@ fun MaterialsScreen(
     var managerInitialTab by remember { mutableIntStateOf(0) }
     var showCalculatorDialog by remember { mutableStateOf(false) }
 
+    val resolvedEntries = remember(materials, materialFeedEntries, isDark) {
+        if (materialFeedEntries.isNotEmpty() || materials.isEmpty()) {
+            materialFeedEntries
+        } else {
+            materials.map { item ->
+                MaterialFeedEntry(
+                    item = item,
+                    ui = OrdersViewModel.buildMaterialCardUiModel(item = item, isDark = isDark)
+                )
+            }
+        }
+    }
+
     val allCategories = remember(vendorCatalog, orders, materials) {
         collectAllVendorCategories(
             customCategories = vendorCatalog.customCategories,
@@ -175,9 +191,10 @@ fun MaterialsScreen(
         )
     }
 
-    val filteredMaterials = remember(materials, searchQuery, selectedFilter) {
+    val filteredEntries = remember(resolvedEntries, searchQuery, selectedFilter) {
         val q = searchQuery.trim().lowercase(Locale.ROOT)
-        materials.filter { item ->
+        resolvedEntries.filter { entry ->
+            val item = entry.item
             val filterPass = when (selectedFilter) {
                 "ALL" -> true
                 "LOW_STOCK" -> item.isLowStock
@@ -196,6 +213,9 @@ fun MaterialsScreen(
     val totalStockValue = remember(materials) {
         roundCurrency(materials.sumOf { it.stockValue })
     }
+    val totalStockValueFormatted = remember(totalStockValue) {
+        formatInr(totalStockValue)
+    }
 
     val categoryCounts = remember(materials) {
         val counts = HashMap<String, Int>(materials.size)
@@ -205,6 +225,36 @@ fun MaterialsScreen(
         }
         counts
     }
+
+    val onOpenCalculator = remember { { showCalculatorDialog = true } }
+    val onOpenNewMaterial = remember(allCategories) {
+        {
+            editingMaterial = MaterialItem(
+                category = allCategories.firstOrNull { !it.equals(UNCATEGORIZED_CATEGORY, ignoreCase = true) }
+                    ?: UNCATEGORIZED_CATEGORY,
+                lowStockThreshold = 50.0
+            )
+        }
+    }
+    val onFilterLowStock = remember { { selectedFilter = "LOW_STOCK" } }
+    val onFilterAll = remember { { selectedFilter = "ALL" } }
+    val onToggleLowStock = remember {
+        {
+            selectedFilter = if (selectedFilter == "LOW_STOCK") "ALL" else "LOW_STOCK"
+        }
+    }
+    val onRestockItem = remember { { item: MaterialItem -> restockTarget = item } }
+    val onEditItem = remember { { item: MaterialItem -> editingMaterial = item } }
+    val onDeleteItem = remember { { item: MaterialItem -> deleteTarget = item } }
+    val onSelectCategory: (String) -> Unit = remember {
+        { cat ->
+            selectedFilter = if (selectedFilter.equals(cat, ignoreCase = true)) "ALL" else cat
+        }
+    }
+
+    val matPillBg = MaterialTheme.colorScheme.surface
+    val matPillBorder = MaterialTheme.colorScheme.outlineVariant
+    val matPillText = MaterialTheme.colorScheme.onSurfaceVariant
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -217,37 +267,11 @@ fun MaterialsScreen(
                 .padding(horizontal = Dimens.ScreenHorizontalPadding, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            // Obsidian Top Inventory Summary + Calculator & Add Actions
-            MaterialsOverviewCard(
-                totalCount = materials.size,
-                lowStockCount = lowStockMaterials.size,
-                totalStockValue = totalStockValue,
-                onOpenCalculator = { showCalculatorDialog = true },
-                onAddMaterial = {
-                    editingMaterial = MaterialItem(
-                        category = allCategories.firstOrNull { !it.equals(UNCATEGORIZED_CATEGORY, ignoreCase = true) }
-                            ?: UNCATEGORIZED_CATEGORY,
-                        lowStockThreshold = 50.0
-                    )
-                }
-            )
-
-            // Prominent Low Stock / Replenish Alert Banner
-            AnimatedVisibility(
-                visible = lowStockMaterials.isNotEmpty(),
-                enter = expandVertically(tween(180)) + fadeIn(tween(180)),
-                exit = shrinkVertically(tween(140)) + fadeOut(tween(140))
-            ) {
-                LowStockAlertBanner(
-                    lowStockItems = lowStockMaterials,
-                    onFilterLowStock = { selectedFilter = "LOW_STOCK" },
-                    onRestockItem = { restockTarget = it }
-                )
-            }
-
-            // Search + Categories Manager Button
+            // Pinned Search + Categories Manager Bar
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer(),
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -258,109 +282,32 @@ fun MaterialsScreen(
                     testTag = "search_materials_input",
                     modifier = Modifier.weight(1f)
                 )
-                OutlinedButton(
-                    onClick = {
-                        managerInitialTab = 0
-                        showCategoriesDialog = true
-                    },
-                    shape = RoundedCornerShape(9.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    modifier = Modifier
-                        .height(38.dp)
-                        .testTag("manage_material_categories_button")
-                ) {
-                    Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(15.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "Cat & Sizes",
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            // Category & Low Stock Filter Pills (lightweight Row/Box instead of M3 FilterChip)
-            val matPillBg = MaterialTheme.colorScheme.surface
-            val matPillBorder = MaterialTheme.colorScheme.outlineVariant
-            val matPillText = MaterialTheme.colorScheme.onSurfaceVariant
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                val allSelected = selectedFilter == "ALL"
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .height(32.dp)
-                        .background(if (allSelected) WorkshopBlack else matPillBg, MatPillShape)
-                        .border(1.dp, if (allSelected) WorkshopBlack else matPillBorder, MatPillShape)
-                        .clickable { selectedFilter = "ALL" }
-                        .padding(horizontal = 10.dp)
-                ) {
-                    Text(
-                        text = "All (${materials.size})",
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (allSelected) WorkshopYellow else matPillText,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                val lowSelected = selectedFilter == "LOW_STOCK"
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .height(32.dp)
-                        .background(if (lowSelected) WorkshopRed else matPillBg, MatPillShape)
-                        .border(1.dp, if (lowSelected) WorkshopRed else matPillBorder, MatPillShape)
+                        .height(38.dp)
+                        .background(matPillBg, MatActionShape)
+                        .border(1.dp, matPillBorder, MatActionShape)
                         .clickable {
-                            selectedFilter = if (selectedFilter == "LOW_STOCK") "ALL" else "LOW_STOCK"
+                            managerInitialTab = 0
+                            showCategoriesDialog = true
                         }
                         .padding(horizontal = 10.dp)
+                        .testTag("manage_material_categories_button")
                 ) {
-                    if (lowStockMaterials.isNotEmpty()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = Icons.Default.WarningAmber,
+                            imageVector = Icons.Default.Tune,
                             contentDescription = null,
-                            tint = if (lowSelected) Color.White else WorkshopOrangeAccent,
-                            modifier = Modifier.size(14.dp)
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(15.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                    }
-                    Text(
-                        text = "Low Stock (${lowStockMaterials.size})",
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (lowSelected) Color.White else matPillText,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                allCategories.forEach { cat ->
-                    val count = categoryCounts[cat.trim().lowercase(Locale.ROOT)] ?: 0
-                    val isSel = selectedFilter.equals(cat, ignoreCase = true)
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .height(32.dp)
-                            .background(if (isSel) WorkshopBlack else matPillBg, MatPillShape)
-                            .border(1.dp, if (isSel) WorkshopBlack else matPillBorder, MatPillShape)
-                            .clickable { selectedFilter = if (isSel) "ALL" else cat }
-                            .padding(horizontal = 10.dp)
-                    ) {
                         Text(
-                            text = "$cat ($count)",
+                            text = "Cat & Sizes",
                             fontSize = 11.5.sp,
-                            fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSel) WorkshopYellow else matPillText,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis
@@ -369,57 +316,198 @@ fun MaterialsScreen(
                 }
             }
 
-            // Inventory List / Grid
-            if (filteredMaterials.isEmpty()) {
-                WorkshopEmptyStateView(
-                    title = if (searchQuery.isNotBlank() || selectedFilter != "ALL") {
-                        "No matching materials found"
-                    } else {
-                        "No workshop materials yet"
-                    },
-                    subtitle = "Track gypsum screws (inches), nut bolts & washers (No.), padlocks, push locks & workshop consumables.",
-                    art = { EmptyBoxArt() },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
+            // Unified single-scroll LazyColumn for Overview + Alerts + Category Filter Pills + Equal-height Rows
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) {
+                val columns = kotlin.math.max(1, (maxWidth / 340.dp).toInt())
+                val entryRows = remember(filteredEntries, columns) {
+                    filteredEntries.chunked(columns)
+                }
+                val listState = rememberLazyListState()
+                LazyColumn(
+                    state = listState,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(bottom = 24.dp),
+                    modifier = Modifier.fillMaxSize()
                 ) {
-                    if (searchQuery.isNotBlank() || selectedFilter != "ALL") {
-                        OutlinedButton(
-                            onClick = {
-                                searchQuery = ""
-                                selectedFilter = "ALL"
-                            }
+                    item(
+                        key = "materials_overview_header",
+                        contentType = "overview"
+                    ) {
+                        MaterialsOverviewCard(
+                            totalCount = materials.size,
+                            lowStockCount = lowStockMaterials.size,
+                            totalStockValueFormatted = totalStockValueFormatted,
+                            onOpenCalculator = onOpenCalculator,
+                            onAddMaterial = onOpenNewMaterial
+                        )
+                    }
+
+                    if (lowStockMaterials.isNotEmpty()) {
+                        item(
+                            key = "materials_low_stock_banner",
+                            contentType = "low_stock_alert"
                         ) {
-                            Icon(Icons.Default.Clear, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Show All Materials", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                            LowStockAlertBanner(
+                                lowStockItems = lowStockMaterials,
+                                isDark = isDark,
+                                onFilterLowStock = onFilterLowStock,
+                                onRestockItem = onRestockItem
+                            )
                         }
                     }
-                }
-            } else {
-                val gridState = rememberLazyGridState()
-                LazyVerticalGrid(
-                    state = gridState,
-                    columns = GridCells.Adaptive(minSize = 340.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(bottom = 24.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                ) {
-                    gridItems(
-                        items = filteredMaterials,
-                        key = { "mat_${it.id}" },
-                        contentType = { "material_card" }
-                    ) { item ->
-                        MaterialCatalogCard(
-                            item = item,
-                            isDark = isDark,
-                            onRestock = { restockTarget = item },
-                            onEdit = { editingMaterial = item },
-                            onDelete = { deleteTarget = item }
-                        )
+
+                    item(
+                        key = "materials_filter_pills",
+                        contentType = "filters"
+                    ) {
+                        LazyRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            item(key = "filter_all", contentType = "filter_pill") {
+                                val allSelected = selectedFilter == "ALL"
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .height(32.dp)
+                                        .background(if (allSelected) WorkshopBlack else matPillBg, MatPillShape)
+                                        .border(1.dp, if (allSelected) WorkshopBlack else matPillBorder, MatPillShape)
+                                        .clickable(onClick = onFilterAll)
+                                        .padding(horizontal = 10.dp)
+                                ) {
+                                    Text(
+                                        text = "All (${materials.size})",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (allSelected) WorkshopYellow else matPillText,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+
+                            item(key = "filter_low_stock", contentType = "filter_pill") {
+                                val lowSelected = selectedFilter == "LOW_STOCK"
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .height(32.dp)
+                                        .background(if (lowSelected) WorkshopRed else matPillBg, MatPillShape)
+                                        .border(1.dp, if (lowSelected) WorkshopRed else matPillBorder, MatPillShape)
+                                        .clickable(onClick = onToggleLowStock)
+                                        .padding(horizontal = 10.dp)
+                                ) {
+                                    if (lowStockMaterials.isNotEmpty()) {
+                                        Icon(
+                                            imageVector = Icons.Default.WarningAmber,
+                                            contentDescription = null,
+                                            tint = if (lowSelected) Color.White else WorkshopOrangeAccent,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                    }
+                                    Text(
+                                        text = "Low Stock (${lowStockMaterials.size})",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (lowSelected) Color.White else matPillText,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+
+                            listItems(
+                                items = allCategories,
+                                key = { "cat_${it.lowercase(Locale.ROOT)}" },
+                                contentType = { "filter_pill" }
+                            ) { cat ->
+                                val count = categoryCounts[cat.trim().lowercase(Locale.ROOT)] ?: 0
+                                val isSel = selectedFilter.equals(cat, ignoreCase = true)
+                                val onCatClick = remember(cat, onSelectCategory) {
+                                    { onSelectCategory(cat) }
+                                }
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .height(32.dp)
+                                        .background(if (isSel) WorkshopBlack else matPillBg, MatPillShape)
+                                        .border(1.dp, if (isSel) WorkshopBlack else matPillBorder, MatPillShape)
+                                        .clickable(onClick = onCatClick)
+                                        .padding(horizontal = 10.dp)
+                                ) {
+                                    Text(
+                                        text = "$cat ($count)",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSel) WorkshopYellow else matPillText,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (filteredEntries.isEmpty()) {
+                        item(
+                            key = "materials_empty_state",
+                            contentType = "empty"
+                        ) {
+                            WorkshopEmptyStateView(
+                                title = if (searchQuery.isNotBlank() || selectedFilter != "ALL") {
+                                    "No matching materials found"
+                                } else {
+                                    "No workshop materials yet"
+                                },
+                                subtitle = "Track gypsum screws (inches), nut bolts & washers (No.), padlocks, push locks & workshop consumables.",
+                                art = { EmptyBoxArt() },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 12.dp)
+                            ) {
+                                if (searchQuery.isNotBlank() || selectedFilter != "ALL") {
+                                    OutlinedButton(
+                                        onClick = {
+                                            searchQuery = ""
+                                            selectedFilter = "ALL"
+                                        }
+                                    ) {
+                                        Icon(Icons.Default.Clear, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text("Show All Materials", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        listItems(
+                            items = entryRows,
+                            key = { row -> "mat_row_${row.first().item.id}_$columns" },
+                            contentType = { "material_row" }
+                        ) { rowItems ->
+                            EqualHeightRow(
+                                items = rowItems,
+                                columns = columns,
+                                horizontalSpacing = 8.dp
+                            ) { entry ->
+                                MaterialCatalogCard(
+                                    entry = entry,
+                                    isDark = isDark,
+                                    onRestock = onRestockItem,
+                                    onEdit = onEditItem,
+                                    onDelete = onDeleteItem
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -539,7 +627,7 @@ fun MaterialsScreen(
 private fun MaterialsOverviewCard(
     totalCount: Int,
     lowStockCount: Int,
-    totalStockValue: Double,
+    totalStockValueFormatted: String,
     onOpenCalculator: () -> Unit,
     onAddMaterial: () -> Unit
 ) {
@@ -547,8 +635,9 @@ private fun MaterialsOverviewCard(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = Dimens.HeaderCardMinHeight)
-            .animatedDarkHeaderGlow(MatCardShape)
-            .border(1.dp, Color(0xFF33394A), MatCardShape)
+            .graphicsLayer()
+            .background(HeaderSlateBottom, MatCardShape)
+            .border(1.dp, MatHeaderBorderColor, MatCardShape)
             .padding(11.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -557,7 +646,7 @@ private fun MaterialsOverviewCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f, fill = false)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     PulsingLiveDot(color = if (lowStockCount > 0) WorkshopOrangeAccent else WorkshopYellow)
                     Spacer(modifier = Modifier.width(6.dp))
@@ -566,7 +655,9 @@ private fun MaterialsOverviewCard(
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFFC4CAD8),
-                        letterSpacing = 0.8.sp
+                        letterSpacing = 0.8.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 Row(
@@ -574,21 +665,26 @@ private fun MaterialsOverviewCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = formatInr(totalStockValue),
+                        text = totalStockValueFormatted,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
-                        color = WorkshopYellow
+                        color = WorkshopYellow,
+                        maxLines = 1,
+                        softWrap = false
                     )
                     Text(
                         text = "$totalCount items",
                         fontSize = 11.5.sp,
                         color = Color(0xFFB4BCCD),
+                        maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier.padding(bottom = 2.dp)
                     )
                 }
             }
             if (lowStockCount > 0) {
-                val lowBadgeBg = WorkshopRed.copy(alpha = 0.28f).compositeOver(HeaderSlateBottom)
+                Spacer(modifier = Modifier.width(8.dp))
+                val lowBadgeBg = remember { WorkshopRed.copy(alpha = 0.28f).compositeOver(HeaderSlateBottom) }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
@@ -607,7 +703,9 @@ private fun MaterialsOverviewCard(
                         text = "$lowStockCount Low",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White
+                        color = Color.White,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
@@ -617,29 +715,29 @@ private fun MaterialsOverviewCard(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Button(
-                onClick = onOpenCalculator,
-                shape = RoundedCornerShape(9.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = WorkshopYellow,
-                    contentColor = WorkshopBlack
-                ),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+            Box(
+                contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 40.dp)
+                    .background(WorkshopYellow, MatActionShape)
+                    .clickable(onClick = onOpenCalculator)
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
                     .testTag("open_material_calculator_button")
             ) {
-                Icon(Icons.Default.Calculate, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(5.dp))
-                Text(
-                    text = "Calculator",
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Calculate, contentDescription = null, tint = WorkshopBlack, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(
+                        text = "Calculator",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = WorkshopBlack,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
 
             Box(
@@ -647,8 +745,8 @@ private fun MaterialsOverviewCard(
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 40.dp)
-                    .background(MatActionBrush, RoundedCornerShape(9.dp))
-                    .clickable { onAddMaterial() }
+                    .background(WorkshopRed, MatActionShape)
+                    .clickable(onClick = onAddMaterial)
                     .padding(horizontal = 10.dp, vertical = 6.dp)
                     .testTag("add_material_button")
             ) {
@@ -673,14 +771,20 @@ private fun MaterialsOverviewCard(
 @Composable
 private fun LowStockAlertBanner(
     lowStockItems: List<MaterialItem>,
+    isDark: Boolean,
     onFilterLowStock: () -> Unit,
     onRestockItem: (MaterialItem) -> Unit
 ) {
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val bannerBg = if (isDark) Color(0xFF3E1818) else Color(0xFFFFF3E0)
+    val chipBg = MaterialTheme.colorScheme.surface
+    val chipBorder = remember(chipBg) { WorkshopRed.copy(alpha = 0.5f).compositeOver(chipBg) }
+    val chipText = MaterialTheme.colorScheme.onSurface
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(if (isDark) Color(0xFF3E1818) else Color(0xFFFFF3E0), MatItemShape)
+            .graphicsLayer()
+            .background(bannerBg, MatItemShape)
             .border(1.2.dp, WorkshopOrangeAccent, MatItemShape)
             .padding(10.dp)
             .testTag("low_stock_alert_banner"),
@@ -706,41 +810,59 @@ private fun LowStockAlertBanner(
                     text = "Low Stock / Replenish Alert (${lowStockItems.size})",
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (isDark) WorkshopYellow else Color(0xFF8E2400)
+                    color = if (isDark) WorkshopYellow else Color(0xFF8E2400),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-            TextButton(
-                onClick = onFilterLowStock,
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                modifier = Modifier.heightIn(min = 28.dp)
+            Spacer(modifier = Modifier.width(6.dp))
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .heightIn(min = 28.dp)
+                    .clickable(onClick = onFilterLowStock)
+                    .padding(horizontal = 6.dp)
             ) {
-                Text("Filter", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = WorkshopRed)
+                Text(
+                    text = "Filter",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = WorkshopRed,
+                    maxLines = 1,
+                    softWrap = false
+                )
             }
         }
 
-        val chipBg = MaterialTheme.colorScheme.surface
-        val chipBorder = WorkshopRed.copy(alpha = 0.5f).compositeOver(chipBg)
-        val chipText = MaterialTheme.colorScheme.onSurface
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            lowStockItems.forEach { item ->
+            listItems(
+                items = lowStockItems,
+                key = { "low_${it.id}" },
+                contentType = { "low_stock_chip" }
+            ) { item ->
+                val chipLabel = remember(item.id, item.name, item.sizeVariant, item.stockQty) {
+                    "${item.name}${if (item.sizeVariant.isNotBlank()) " (${item.sizeVariant})" else ""}: ${formatQty(item.stockQty)} left"
+                }
+                val onChipClick = remember(item, onRestockItem) { { onRestockItem(item) } }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .background(chipBg, MatPillShape)
                         .border(1.dp, chipBorder, MatPillShape)
-                        .clickable { onRestockItem(item) }
+                        .clickable(onClick = onChipClick)
                         .padding(horizontal = 8.dp, vertical = 5.dp)
                 ) {
                     Text(
-                        text = "${item.name}${if (item.sizeVariant.isNotBlank()) " (${item.sizeVariant})" else ""}: ${formatQty(item.stockQty)} left",
+                        text = chipLabel,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = chipText
+                        color = chipText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 220.dp)
                     )
                     Spacer(modifier = Modifier.width(5.dp))
                     Text(
@@ -758,54 +880,40 @@ private fun LowStockAlertBanner(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MaterialCatalogCard(
-    item: MaterialItem,
+    entry: MaterialFeedEntry,
     isDark: Boolean,
-    onRestock: () -> Unit,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onRestock: (MaterialItem) -> Unit,
+    onEdit: (MaterialItem) -> Unit,
+    onDelete: (MaterialItem) -> Unit
 ) {
-    val sizeKind = remember(item.name, item.category) { inferMaterialSizeKind(item.name, item.category) }
-    val showSizes = sizeKind != MaterialSizeKind.LOCK_NO_SIZE
-    val allowedRates = remember(item.sizeRates, sizeKind) {
-        if (!showSizes) emptyMap()
-        else item.sizeRates.filterKeys { isSizeAllowedForKind(it, sizeKind) }
-    }
-    val visibleDefaultSize = remember(item.sizeVariant, sizeKind) {
-        if (showSizes && isSizeAllowedForKind(item.sizeVariant, sizeKind)) item.sizeVariant else ""
-    }
-    val stockColor = when {
-        item.isLowStock -> WorkshopRed
-        else -> if (isDark) StatusGreenDark else StatusGreenLight
-    }
+    val item = entry.item
+    val ui: MaterialCardUiModel = entry.ui
 
-    val badgeShape5 = RoundedCornerShape(5.dp)
-    val badgeShape6 = RoundedCornerShape(6.dp)
     val cardSurface = MaterialTheme.colorScheme.surface
     val surfaceVar = MaterialTheme.colorScheme.surfaceVariant
     val outlineVar = MaterialTheme.colorScheme.outlineVariant
     val primaryColor = MaterialTheme.colorScheme.primary
-    val sizeKindBg = primaryColor.copy(alpha = 0.1f).compositeOver(cardSurface)
-    val defaultSizeBg = WorkshopYellow.copy(alpha = if (isDark) 0.18f else 0.35f).compositeOver(cardSurface)
-    val rateDefaultBg = WorkshopYellow.copy(alpha = if (isDark) 0.22f else 0.35f).compositeOver(cardSurface)
-    val rateNormalBg = surfaceVar.copy(alpha = 0.5f).compositeOver(cardSurface)
-    val cardDividerColor = outlineVar.copy(alpha = 0.7f).compositeOver(cardSurface)
-    val stockBadgeBg = stockColor.copy(alpha = 0.13f).compositeOver(cardSurface)
-    val stockBadgeBorder = stockColor.copy(alpha = 0.45f).compositeOver(stockBadgeBg)
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
+
+    val onRestockClick = remember(item, onRestock) { { onRestock(item) } }
+    val onEditClick = remember(item, onEdit) { { onEdit(item) } }
+    val onDeleteClick = remember(item, onDelete) { { onDelete(item) } }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer()
             .background(cardSurface, MatItemShape)
             .border(
-                width = if (item.isLowStock) 1.4.dp else 1.dp,
-                color = if (item.isLowStock) WorkshopOrangeAccent else outlineVar,
+                width = if (ui.isLowStock) 1.4.dp else 1.dp,
+                color = if (ui.isLowStock) WorkshopOrangeAccent else outlineVar,
                 shape = MatItemShape
             )
             .padding(10.dp)
-            .testTag("material_card_${item.id}"),
+            .testTag("material_card_${ui.id}"),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Row(
@@ -814,51 +922,62 @@ private fun MaterialCatalogCard(
             verticalAlignment = Alignment.Top
         ) {
             MaterialHardwareVectorBadge(
-                name = item.name,
-                category = item.category,
-                isLowStock = item.isLowStock
+                name = ui.name,
+                category = ui.categoryLabel,
+                isLowStock = ui.isLowStock,
+                precomputedSizeKind = ui.sizeKind,
+                precomputedBgColor = ui.badgeBg,
+                precomputedBorderColor = ui.badgeBorder
             )
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = item.name,
+                    text = ui.name,
                     fontSize = 14.5.sp,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(3.dp))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                FastWrapRow(
+                    horizontalGap = 5.dp,
+                    verticalGap = 4.dp
                 ) {
                     Text(
-                        text = item.category.ifBlank { UNCATEGORIZED_CATEGORY },
+                        text = ui.categoryLabel,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
-                            .background(surfaceVar, badgeShape5)
+                            .background(surfaceVar, MatBadgeShape5)
                             .padding(horizontal = 6.dp, vertical = 2.dp)
                     )
-                    if (sizeKind != MaterialSizeKind.CUSTOM) {
+                    if (ui.sizeKind != MaterialSizeKind.CUSTOM) {
                         Text(
-                            text = sizeKind.badgeLabel,
+                            text = ui.sizeKind.badgeLabel,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = primaryColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
-                                .background(sizeKindBg, badgeShape5)
+                                .background(ui.sizeKindBg, MatBadgeShape5)
                                 .padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
-                    if (visibleDefaultSize.isNotBlank()) {
+                    if (ui.visibleDefaultSize.isNotBlank()) {
                         Text(
-                            text = visibleDefaultSize,
+                            text = ui.visibleDefaultSize,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (isDark) WorkshopYellow else WorkshopBlack,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
-                                .background(defaultSizeBg, badgeShape5)
+                                .background(ui.defaultSizeBg, MatBadgeShape5)
                                 .padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
@@ -867,45 +986,45 @@ private fun MaterialCatalogCard(
 
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    text = formatInr(item.unitRate),
+                    text = ui.unitRateFormatted,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = onSurface,
+                    maxLines = 1,
+                    softWrap = false
                 )
                 Text(
-                    text = when {
-                        !showSizes -> "per piece"
-                        allowedRates.size > 1 -> "${allowedRates.size} sizes"
-                        else -> "per unit"
-                    },
+                    text = ui.perUnitLabel,
                     fontSize = 10.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
         }
 
-        if (allowedRates.isNotEmpty()) {
-            FlowRow(
+        if (ui.allowedRates.isNotEmpty()) {
+            FastWrapRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalGap = 5.dp,
+                verticalGap = 4.dp
             ) {
-                allowedRates.entries.forEach { (sz, rt) ->
-                    val isDefault = sz.equals(visibleDefaultSize, ignoreCase = true)
+                for (i in ui.allowedRates.indices) {
+                    val chip = ui.allowedRates[i]
                     Text(
-                        text = "$sz: ${formatInr(rt)}",
+                        text = chip.label,
                         fontSize = 10.5.sp,
-                        fontWeight = if (isDefault) FontWeight.Bold else FontWeight.SemiBold,
-                        color = if (isDefault && !isDark) WorkshopBlack else MaterialTheme.colorScheme.onSurface,
+                        fontWeight = if (chip.isDefault) FontWeight.Bold else FontWeight.SemiBold,
+                        color = if (chip.isDefault && !isDark) WorkshopBlack else onSurface,
                         modifier = Modifier
                             .background(
-                                if (isDefault) rateDefaultBg else rateNormalBg,
-                                badgeShape6
+                                if (chip.isDefault) ui.rateDefaultBg else ui.rateNormalBg,
+                                MatBadgeShape6
                             )
                             .border(
                                 1.dp,
-                                if (isDefault) WorkshopOrangeAccent else outlineVar,
-                                badgeShape6
+                                if (chip.isDefault) WorkshopOrangeAccent else outlineVar,
+                                MatBadgeShape6
                             )
                             .padding(horizontal = 7.dp, vertical = 3.dp)
                     )
@@ -913,15 +1032,15 @@ private fun MaterialCatalogCard(
             }
         }
 
-        if (item.notes.isNotBlank()) {
+        if (ui.notes.isNotBlank()) {
             Text(
-                text = item.notes,
+                text = ui.notes,
                 fontSize = 11.5.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = onSurfaceVariant
             )
         }
 
-        HorizontalDivider(color = cardDividerColor)
+        HorizontalDivider(color = ui.dividerColor)
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -936,61 +1055,91 @@ private fun MaterialCatalogCard(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .background(stockBadgeBg, badgeShape6)
-                        .border(1.dp, stockBadgeBorder, badgeShape6)
+                        .background(ui.stockBadgeBg, MatBadgeShape6)
+                        .border(1.dp, ui.stockBadgeBorder, MatBadgeShape6)
                         .padding(horizontal = 7.dp, vertical = 3.dp)
                 ) {
-                    if (item.isLowStock) {
+                    if (ui.isLowStock) {
                         Icon(
                             imageVector = Icons.Default.WarningAmber,
                             contentDescription = "Low stock",
-                            tint = stockColor,
+                            tint = ui.stockColor,
                             modifier = Modifier.size(13.dp)
                         )
                         Spacer(modifier = Modifier.width(3.dp))
                     }
                     Text(
-                        text = "Stock: ${formatQty(item.stockQty)}",
+                        text = ui.stockText,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = stockColor
+                        color = ui.stockColor,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
                 Text(
-                    text = "Alert ≤ ${formatQty(item.lowStockThreshold)}",
+                    text = ui.alertText,
                     fontSize = 10.5.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
             }
 
+            Spacer(modifier = Modifier.width(6.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                OutlinedButton(
-                    onClick = onRestock,
-                    shape = RoundedCornerShape(7.dp),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .heightIn(min = 32.dp)
-                        .testTag("restock_material_${item.id}")
+                        .heightIn(min = 34.dp)
+                        .background(cardSurface, MatButtonShape)
+                        .border(1.dp, outlineVar, MatButtonShape)
+                        .clickable(onClick = onRestockClick)
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .testTag("restock_material_${ui.id}")
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(13.dp))
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = null,
+                        tint = primaryColor,
+                        modifier = Modifier.size(13.dp)
+                    )
                     Spacer(modifier = Modifier.width(2.dp))
-                    Text("Stock", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = "Stock",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = primaryColor,
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
-                IconButton(onClick = onEdit, modifier = Modifier.size(34.dp)) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clickable(onClick = onEditClick)
+                ) {
                     Icon(
                         imageVector = Icons.Default.Edit,
-                        contentDescription = "Edit ${item.name}",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        contentDescription = "Edit ${ui.name}",
+                        tint = onSurfaceVariant,
                         modifier = Modifier.size(17.dp)
                     )
                 }
-                IconButton(onClick = onDelete, modifier = Modifier.size(34.dp)) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clickable(onClick = onDeleteClick)
+                ) {
                     Icon(
                         imageVector = Icons.Default.DeleteOutline,
-                        contentDescription = "Delete ${item.name}",
+                        contentDescription = "Delete ${ui.name}",
                         tint = MaterialTheme.colorScheme.error,
                         modifier = Modifier.size(18.dp)
                     )
@@ -1067,11 +1216,13 @@ private fun MaterialEditorDialog(
                 horizontalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 MaterialHardwareVectorBadge(name = name, category = category)
-                Column {
+                Column(modifier = Modifier.weight(1f, fill = false)) {
                     Text(
                         text = if (initialItem.id.isBlank()) "Add Workshop Item" else "Edit Item & Prices",
                         fontWeight = FontWeight.Bold,
-                        fontSize = 17.sp
+                        fontSize = 17.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = when (sizeKind) {
@@ -1081,7 +1232,9 @@ private fun MaterialEditorDialog(
                             MaterialSizeKind.CUSTOM -> "Workshop Item"
                         },
                         fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -1250,8 +1403,11 @@ private fun MaterialEditorDialog(
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.weight(1f)
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
                                 )
+                                Spacer(modifier = Modifier.width(6.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                                     if (sizeKind == MaterialSizeKind.SCREW_INCHES || sizeKind == MaterialSizeKind.NUT_BOLT_WASHER_NO) {
                                         TextButton(
@@ -1261,7 +1417,7 @@ private fun MaterialEditorDialog(
                                         ) {
                                             Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(13.dp))
                                             Spacer(modifier = Modifier.width(2.dp))
-                                            Text("Presets", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                            Text("Presets", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                                         }
                                     }
                                     TextButton(
@@ -1271,7 +1427,7 @@ private fun MaterialEditorDialog(
                                     ) {
                                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(14.dp))
                                         Spacer(modifier = Modifier.width(2.dp))
-                                        Text("Row", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        Text("Row", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                                     }
                                 }
                             }
@@ -1758,7 +1914,9 @@ fun MaterialCategoriesManagerDialog(
                                                 text = cat,
                                                 fontSize = 13.sp,
                                                 fontWeight = FontWeight.SemiBold,
-                                                color = MaterialTheme.colorScheme.onSurface
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                             Text(
                                                 text = if (isUncategorized) {
@@ -1767,10 +1925,13 @@ fun MaterialCategoriesManagerDialog(
                                                     "$linkedMatCount item(s) • $linkedOrderCount order(s)"
                                                 },
                                                 fontSize = 11.sp,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
                                         if (!isUncategorized) {
+                                            Spacer(modifier = Modifier.width(6.dp))
                                             IconButton(
                                                 onClick = {
                                                     editingCatOld = cat
@@ -1916,8 +2077,11 @@ fun MaterialCategoriesManagerDialog(
                                                 fontSize = 13.5.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
                                                 modifier = Modifier.weight(1f)
                                             )
+                                            Spacer(modifier = Modifier.width(6.dp))
                                             IconButton(
                                                 onClick = {
                                                     editingSizeOld = sizeKind to sz
@@ -2108,16 +2272,33 @@ private fun MaterialQuickCalculatorDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f, fill = false)
+                    ) {
                         Icon(Icons.Default.Calculate, contentDescription = null, tint = WorkshopYellow, modifier = Modifier.size(20.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Column {
-                            Text("Quick Material Calculator", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                            Text("Walk-in & running work estimates", fontSize = 11.sp, color = Color(0xFFB4BCCD))
+                        Column(modifier = Modifier.weight(1f, fill = false)) {
+                            Text(
+                                text = "Quick Material Calculator",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "Walk-in & running work estimates",
+                                fontSize = 11.sp,
+                                color = Color(0xFFB4BCCD),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
+                    Spacer(modifier = Modifier.width(8.dp))
                     TextButton(onClick = onDismiss) {
-                        Text("Close", color = WorkshopYellow, fontWeight = FontWeight.Bold)
+                        Text("Close", color = WorkshopYellow, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                     }
                 }
 
@@ -2169,8 +2350,12 @@ private fun MaterialQuickCalculatorDialog(
                             text = "Estimate Items (${lines.size})",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
+                        Spacer(modifier = Modifier.width(8.dp))
                         OutlinedButton(
                             onClick = {
                                 lines.add(MaterialCalculatorLine(name = "Custom Material", qty = 1.0, unitRate = 0.0))
@@ -2180,7 +2365,7 @@ private fun MaterialQuickCalculatorDialog(
                         ) {
                             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(14.dp))
                             Spacer(modifier = Modifier.width(3.dp))
-                            Text("Custom Item", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                            Text("Custom Item", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                         }
                     }
 
@@ -2256,7 +2441,8 @@ private fun MaterialQuickCalculatorDialog(
                                     ) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            modifier = Modifier.weight(1f, fill = false)
                                         ) {
                                             MaterialHardwareVectorBadge(
                                                 name = line.name,
@@ -2267,9 +2453,12 @@ private fun MaterialQuickCalculatorDialog(
                                                 text = "#${idx + 1} • Subtotal: ${formatInr(line.lineAmount)}",
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.primary
+                                                color = MaterialTheme.colorScheme.primary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
+                                        Spacer(modifier = Modifier.width(6.dp))
                                         IconButton(
                                             onClick = { lines.removeAt(idx) },
                                             modifier = Modifier.size(30.dp)
@@ -2424,12 +2613,16 @@ private fun MaterialQuickCalculatorDialog(
                                 text = if (manualOverride != null) "FINAL ESTIMATE (OVERRIDDEN)" else "TOTAL ESTIMATE",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = WorkshopBlack
+                                color = WorkshopBlack,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = "Calculated: ${formatInr(calculatedTotal)} • ${lines.size} item(s)",
                                 fontSize = 11.sp,
-                                color = WorkshopBlack
+                                color = WorkshopBlack,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                         Spacer(modifier = Modifier.width(8.dp))
@@ -2438,6 +2631,8 @@ private fun MaterialQuickCalculatorDialog(
                             fontSize = 19.sp,
                             fontWeight = FontWeight.Bold,
                             color = WorkshopBlack,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.testTag("calc_final_total")
                         )
                     }

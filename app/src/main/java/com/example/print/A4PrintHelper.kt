@@ -58,6 +58,230 @@ object A4PrintHelper {
         return TextUtils.ellipsize(text, paint, maxW.coerceAtLeast(12f), TextUtils.TruncateAt.END).toString()
     }
 
+    internal fun wrapCommaTokensForPdf(text: String): String {
+        if (text.isEmpty() || !text.contains(',')) return text
+        val sb = StringBuilder(text.length + 12)
+        for (i in text.indices) {
+            val ch = text[i]
+            sb.append(ch)
+            if (ch == ',' && i + 1 < text.length) {
+                val next = text[i + 1]
+                if (!next.isWhitespace() && next != '\u200B') {
+                    sb.append('\u200B')
+                }
+            }
+        }
+        return sb.toString()
+    }
+
+    internal data class TwoColumnCardRowBounds(
+        val maxValW: Float,
+        val valueLeftBound: Float,
+        val valueRightBound: Float
+    )
+
+    internal fun computeTwoColumnCardBounds(
+        cardX: Float,
+        cardW: Float,
+        cardPad: Float,
+        labelW: Float
+    ): TwoColumnCardRowBounds {
+        val maxValW = (cardW - cardPad * 2f - labelW - 10f - 3f).coerceAtLeast(56f)
+        val valueLeftBound = cardX + cardPad + labelW + 6f
+        val valueRightBound = cardX + cardW - cardPad
+        return TwoColumnCardRowBounds(
+            maxValW = maxValW,
+            valueLeftBound = valueLeftBound,
+            valueRightBound = valueRightBound
+        )
+    }
+
+    internal data class ReceiptCardRowMetrics(
+        val label: String,
+        val rawValue: String,
+        val wrappedValue: String,
+        val labelLeftX: Float,
+        val labelRightX: Float,
+        val valueLeftX: Float,
+        val valueRightX: Float,
+        val cardLeftBound: Float,
+        val cardRightBound: Float
+    )
+
+    internal data class ReceiptBillSummaryRowMetrics(
+        val label: String,
+        val value: String,
+        val isBoldLabel: Boolean,
+        val labelAlignLeft: Boolean,
+        val valueAlignRight: Boolean,
+        val labelLeftX: Float,
+        val valueRightAnchorX: Float,
+        val cardLeftBound: Float,
+        val cardRightBound: Float
+    )
+
+    internal data class PaymentReceiptLayoutAuditReport(
+        val pageWidth: Float,
+        val pageHeight: Float,
+        val margin: Float,
+        val leftInfoRows: List<ReceiptCardRowMetrics>,
+        val rightInfoRows: List<ReceiptCardRowMetrics>,
+        val billSummaryRows: List<ReceiptBillSummaryRowMetrics>,
+        val packageTotalRightAnchorX: Float?
+    )
+
+    internal fun buildReceiptBillRows(order: RepairOrder): Pair<List<Pair<String, String>>, Int> {
+        val totals = calculateOrderTotals(order)
+        val isLumpSum = order.isLumpSumDeal
+        val lumpSumMode = LumpSumReceiptMode.fromValue(order.lumpSumReceiptMode)
+        val isCombinedPackage = isLumpSum && lumpSumMode == LumpSumReceiptMode.COMBINED_PACKAGE
+        val workLabour = totals.denting + totals.painting + totals.mechanical + totals.wiring +
+            totals.interior + totals.exterior + totals.other
+        val includeMatReceiptLine = order.includeMaterialsInReceipt && totals.materialsCost > 0.004
+        val billRows: List<Pair<String, String>> = when {
+            isLumpSum && isCombinedPackage -> buildList {
+                add("Package Total" to formatInr(totals.baseRepairCost))
+                if (includeMatReceiptLine) {
+                    add("Workshop Materials" to formatInr(totals.materialsCost))
+                }
+                add("Total Order Bill" to formatInr(totals.totalAmount))
+                add("Total Paid Till Date" to formatInr(totals.totalReceived))
+                add("Balance Due" to formatInr(totals.balanceDue))
+            }
+            isLumpSum -> buildList {
+                add("Work & Labour" to formatInr(workLabour))
+                add("Additional Work" to formatInr(totals.additionalWork))
+                add("Parts Billed" to formatInr(totals.partsBilled))
+                add("Itemized Total" to formatInr(totals.itemizedSubtotal))
+                val adjLabel = if (totals.packageAdjustment < -0.004) {
+                    "Package Discount"
+                } else {
+                    "Package Adjustment"
+                }
+                val adjValue = if (totals.packageAdjustment > 0.004) {
+                    "+${formatInr(totals.packageAdjustment)}"
+                } else {
+                    formatInr(totals.packageAdjustment)
+                }
+                add(adjLabel to adjValue)
+                add("Package Total" to formatInr(totals.baseRepairCost))
+                if (includeMatReceiptLine) {
+                    add("Workshop Materials" to formatInr(totals.materialsCost))
+                }
+                add("Total Order Bill" to formatInr(totals.totalAmount))
+                add("Total Paid Till Date" to formatInr(totals.totalReceived))
+                add("Balance Due" to formatInr(totals.balanceDue))
+            }
+            else -> buildList {
+                add("Work & Labour" to formatInr(workLabour))
+                add("Additional Work" to formatInr(totals.additionalWork))
+                add("Parts Billed" to formatInr(totals.partsBilled))
+                if (includeMatReceiptLine) {
+                    add("Workshop Materials" to formatInr(totals.materialsCost))
+                }
+                add("Total Order Bill" to formatInr(totals.totalAmount))
+                add("Total Paid Till Date" to formatInr(totals.totalReceived))
+                add("Balance Due" to formatInr(totals.balanceDue))
+            }
+        }
+        val boldBillRowStartIdx = when {
+            isLumpSum && isCombinedPackage -> if (includeMatReceiptLine) 2 else 1
+            isLumpSum -> 5
+            else -> if (includeMatReceiptLine) 4 else 3
+        }
+        return billRows to boldBillRowStartIdx
+    }
+
+    internal fun buildReceiptInfoCardItems(order: RepairOrder): Pair<List<Pair<String, String>>, List<Pair<String, String>>> {
+        val leftItems = buildList {
+            add("Customer Name" to order.customerName.ifBlank { "Not provided" })
+            add("Phone" to order.phone.ifBlank { "Not provided" })
+            if (order.address.isNotBlank()) add("Address" to order.address)
+            add("Order Ref." to order.orderNo.ifBlank { "Pending" })
+            add("Work Status" to order.workStatus.ifBlank { "Pending" })
+        }
+        val rightItems = buildList {
+            add("Reg. Number" to order.vehicleRegNo.ifBlank { "Not provided" })
+            val modelColour = listOf(order.carModel, order.colour).filter { it.isNotBlank() }.joinToString(" • ")
+            if (modelColour.isNotBlank()) add("Model / Colour" to modelColour)
+            if (order.engineNo.isNotBlank()) add("Engine No." to order.engineNo)
+            if (order.chassisNo.isNotBlank()) add("Chassis No." to order.chassisNo)
+            add("Order Date" to order.date.ifBlank { todayDateString() })
+        }
+        return leftItems to rightItems
+    }
+
+    /**
+     * Pure JVM layout verification mirror of [executePaymentReceiptLayout] & [drawTwoColumnInfoCards]
+     * using the exact column math, paint-isolation rules, and wrapping bounds without requiring native Canvas.
+     */
+    internal fun auditPaymentReceiptLayoutGeometry(
+        order: RepairOrder,
+        measureText: (text: String, textSize: Float, isBold: Boolean) -> Float = { txt, sz, bold ->
+            txt.length * sz * (if (bold) 0.58f else 0.54f)
+        }
+    ): PaymentReceiptLayoutAuditReport {
+        val (leftItems, rightItems) = buildReceiptInfoCardItems(order)
+        val colGap = 10f
+        val cardW = (CONTENT_WIDTH - colGap) / 2f
+        val leftCardX = MARGIN
+        val rightCardX = MARGIN + cardW + colGap
+        val cardPad = 8f
+        val maxLabelW = (cardW - cardPad * 2f) * 0.44f
+
+        fun auditCard(cardX: Float, items: List<Pair<String, String>>): List<ReceiptCardRowMetrics> {
+            return items.map { (lbl, rawVal) ->
+                val cleanVal = rawVal.ifBlank { "Not provided" }
+                val wrapped = wrapCommaTokensForPdf(cleanVal)
+                val labelW = measureText(lbl, 7.6f, false).coerceAtMost(maxLabelW)
+                val bounds = computeTwoColumnCardBounds(cardX, cardW, cardPad, labelW)
+                val rawMeasuredW = measureText(wrapped, 7.7f, true)
+                val renderedW = rawMeasuredW.coerceAtMost(bounds.maxValW)
+                val valX = max(bounds.valueLeftBound, bounds.valueRightBound - renderedW)
+                val valRight = (valX + renderedW).coerceAtMost(bounds.valueRightBound)
+                ReceiptCardRowMetrics(
+                    label = lbl,
+                    rawValue = cleanVal,
+                    wrappedValue = wrapped,
+                    labelLeftX = cardX + cardPad,
+                    labelRightX = cardX + cardPad + labelW,
+                    valueLeftX = valX,
+                    valueRightX = valRight,
+                    cardLeftBound = cardX,
+                    cardRightBound = cardX + cardW
+                )
+            }
+        }
+
+        val leftSumW = CONTENT_WIDTH * 0.48f
+        val leftSumX = MARGIN
+        val (billRows, boldStartIdx) = buildReceiptBillRows(order)
+        val billMetrics = billRows.mapIndexed { idx, (lbl, value) ->
+            // Mirrors isolated billLabelPaint/billLabelBoldPaint (always LEFT) and billValuePaint (always RIGHT)
+            ReceiptBillSummaryRowMetrics(
+                label = lbl,
+                value = value,
+                isBoldLabel = idx >= boldStartIdx,
+                labelAlignLeft = true,
+                valueAlignRight = true,
+                labelLeftX = leftSumX + 10f,
+                valueRightAnchorX = leftSumX + leftSumW - 10f,
+                cardLeftBound = leftSumX,
+                cardRightBound = leftSumX + leftSumW
+            )
+        }
+        val pkgAnchor = billMetrics.firstOrNull { it.label == "Package Total" }?.valueRightAnchorX
+        return PaymentReceiptLayoutAuditReport(
+            pageWidth = PAGE_WIDTH,
+            pageHeight = PAGE_HEIGHT,
+            margin = MARGIN,
+            leftInfoRows = auditCard(leftCardX, leftItems),
+            rightInfoRows = auditCard(rightCardX, rightItems),
+            billSummaryRows = billMetrics,
+            packageTotalRightAnchorX = pkgAnchor
+        )
+    }
+
     fun printRepairOrder(
         context: Context,
         order: RepairOrder,
@@ -310,21 +534,29 @@ object A4PrintHelper {
             color = brandBlack
             typeface = sansRegular
             textSize = 8.4f
+            isLinearText = true
+            isSubpixelText = true
         }
         val mutedPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = mutedText
             typeface = sansRegular
             textSize = 7.6f
+            isLinearText = true
+            isSubpixelText = true
         }
         val boldPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = brandBlack
             typeface = sansBold
             textSize = 8.4f
+            isLinearText = true
+            isSubpixelText = true
         }
         val whiteBoldPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             typeface = sansBold
             textSize = 7.8f
+            isLinearText = true
+            isSubpixelText = true
         }
     }
 
@@ -373,14 +605,18 @@ object A4PrintHelper {
             y = MARGIN
             if (drawContinuationHeader) {
                 if (pdfDoc != null) {
-                    p.mutedPaint.textAlign = Paint.Align.LEFT
-                    p.mutedPaint.textSize = 7.8f
-                    val contTitle = clipText("${WorkshopInfo.NAME.uppercase()} • $continuationLabel", p.mutedPaint, CONTENT_WIDTH)
+                    val contPaint = TextPaint(p.mutedPaint).apply {
+                        textAlign = Paint.Align.LEFT
+                        textSize = 7.8f
+                        isLinearText = true
+                        isSubpixelText = true
+                    }
+                    val contTitle = clipText("${WorkshopInfo.NAME.uppercase()} • $continuationLabel", contPaint, CONTENT_WIDTH)
                     canvas.drawText(
                         contTitle,
                         MARGIN,
                         y + 9f,
-                        p.mutedPaint
+                        contPaint
                     )
                     canvas.drawLine(MARGIN, y + 14f, PAGE_WIDTH - MARGIN, y + 14f, p.rowBorderPaint)
                 }
@@ -391,22 +627,31 @@ object A4PrintHelper {
         private fun finishCurrentPage() {
             val page = currentPage ?: return
             if (pdfDoc != null && totalPagesKnown > 0) {
-                p.mutedPaint.textSize = 7.6f
-                p.mutedPaint.textAlign = Paint.Align.LEFT
-                val footerLeft = clipText("${WorkshopInfo.NAME} • Official Document", p.mutedPaint, CONTENT_WIDTH * 0.65f)
+                val footerLeftPaint = TextPaint(p.mutedPaint).apply {
+                    textSize = 7.6f
+                    textAlign = Paint.Align.LEFT
+                    isLinearText = true
+                    isSubpixelText = true
+                }
+                val footerLeft = clipText("${WorkshopInfo.NAME} • Official Document", footerLeftPaint, CONTENT_WIDTH * 0.65f)
                 canvas.drawText(
                     footerLeft,
                     MARGIN,
                     PAGE_HEIGHT - MARGIN + 6f,
-                    p.mutedPaint
+                    footerLeftPaint
                 )
-                p.mutedPaint.textAlign = Paint.Align.RIGHT
-                val footerRight = clipText("Page $pageIndex of $totalPagesKnown", p.mutedPaint, CONTENT_WIDTH * 0.35f)
+                val footerRightPaint = TextPaint(p.mutedPaint).apply {
+                    textSize = 7.6f
+                    textAlign = Paint.Align.RIGHT
+                    isLinearText = true
+                    isSubpixelText = true
+                }
+                val footerRight = clipText("Page $pageIndex of $totalPagesKnown", footerRightPaint, CONTENT_WIDTH * 0.35f)
                 canvas.drawText(
                     footerRight,
                     PAGE_WIDTH - MARGIN,
                     PAGE_HEIGHT - MARGIN + 6f,
-                    p.mutedPaint
+                    footerRightPaint
                 )
             }
             pdfDoc?.finishPage(page)
@@ -450,18 +695,34 @@ object A4PrintHelper {
 
         // Left bounded column: GSTIN
         if (canvas != null) {
-            p.mutedPaint.textAlign = Paint.Align.LEFT
-            p.mutedPaint.textSize = 7.2f
-            canvas.drawText("GSTIN", left, y + 8f, p.mutedPaint)
-            p.boldPaint.textAlign = Paint.Align.LEFT
-            p.boldPaint.textSize = 7.8f
-            val clippedGstin = TextUtils.ellipsize(WorkshopInfo.GSTIN, p.boldPaint, sideW, TextUtils.TruncateAt.END).toString()
-            canvas.drawText(clippedGstin, left, y + 18f, p.boldPaint)
+            val gstLabelPaint = TextPaint(p.mutedPaint).apply {
+                textAlign = Paint.Align.LEFT
+                textSize = 7.2f
+                isLinearText = true
+                isSubpixelText = true
+            }
+            canvas.drawText(clipText("GSTIN", gstLabelPaint, sideW), left, y + 8f, gstLabelPaint)
+            val gstValuePaint = TextPaint(p.boldPaint).apply {
+                textAlign = Paint.Align.LEFT
+                textSize = 7.8f
+                isLinearText = true
+                isSubpixelText = true
+            }
+            val clippedGstin = clipText(WorkshopInfo.GSTIN, gstValuePaint, sideW)
+            canvas.drawText(clippedGstin, left, y + 18f, gstValuePaint)
         }
 
         // Right bounded column: Order/Receipt No & Date
-        val rightColPaintBold = TextPaint(p.boldPaint).apply { textSize = 8.0f }
-        val rightColPaintReg = TextPaint(p.textPaint).apply { textSize = 7.8f }
+        val rightColPaintBold = TextPaint(p.boldPaint).apply {
+            textSize = 8.0f
+            isLinearText = true
+            isSubpixelText = true
+        }
+        val rightColPaintReg = TextPaint(p.textPaint).apply {
+            textSize = 7.8f
+            isLinearText = true
+            isSubpixelText = true
+        }
         val rLayout1 = buildLayout(rightLine1, rightColPaintBold, sideW, Layout.Alignment.ALIGN_OPPOSITE)
         val rLayout2 = buildLayout(rightLine2, rightColPaintReg, sideW, Layout.Alignment.ALIGN_OPPOSITE)
         if (canvas != null) {
@@ -478,7 +739,11 @@ object A4PrintHelper {
         var cy = y
         val titleText = WorkshopInfo.NAME.uppercase()
         var titleSize = 11.8f
-        val titlePaint = TextPaint(p.boldPaint).apply { textSize = titleSize }
+        val titlePaint = TextPaint(p.boldPaint).apply {
+            textSize = titleSize
+            isLinearText = true
+            isSubpixelText = true
+        }
         while (titlePaint.measureText(titleText) > centerW - 60f && titleSize > 9.0f) {
             titleSize -= 0.4f
             titlePaint.textSize = titleSize
@@ -497,11 +762,12 @@ object A4PrintHelper {
                 val destRect = RectF(groupLeft, cy, groupLeft + logoW, cy + logoH)
                 canvas.drawBitmap(logoBitmap, null, destRect, null)
                 titlePaint.textAlign = Paint.Align.LEFT
-                canvas.drawText(titleText, groupLeft + logoW + 6f, cy + 15f, titlePaint)
+                val clippedBrandTitle = clipText(titleText, titlePaint, centerW - logoW - 6f)
+                canvas.drawText(clippedBrandTitle, groupLeft + logoW + 6f, cy + 15f, titlePaint)
             } else {
                 titlePaint.textAlign = Paint.Align.CENTER
                 canvas.drawText(
-                    TextUtils.ellipsize(titleText, titlePaint, centerW, TextUtils.TruncateAt.END).toString(),
+                    clipText(titleText, titlePaint, centerW),
                     centerX,
                     cy + 15f,
                     titlePaint
@@ -510,7 +776,11 @@ object A4PrintHelper {
         }
         cy += 23f
 
-        val centerMetaPaint = TextPaint(p.mutedPaint).apply { textSize = 7.4f }
+        val centerMetaPaint = TextPaint(p.mutedPaint).apply {
+            textSize = 7.4f
+            isLinearText = true
+            isSubpixelText = true
+        }
         val addrLayout = buildLayout(WorkshopInfo.ADDRESS, centerMetaPaint, centerW, Layout.Alignment.ALIGN_CENTER)
         val contactLayout = buildLayout(
             "Mobile: ${WorkshopInfo.MOBILE} • ${WorkshopInfo.EMAIL}",
@@ -534,23 +804,30 @@ object A4PrintHelper {
         val bigTitlePaint = TextPaint(p.boldPaint).apply {
             textSize = 13.0f
             textAlign = Paint.Align.LEFT
+            isLinearText = true
+            isSubpixelText = true
         }
-        val titleWidth = bigTitlePaint.measureText(docTitle)
         val pillW = 114f
         val pillH = 16f
+        val safeDocTitle = clipText(docTitle, bigTitlePaint, CONTENT_WIDTH - pillW - 14f)
+        val titleWidth = bigTitlePaint.measureText(safeDocTitle)
         val pillRect = RectF(right - pillW, y + 1f, right, y + 1f + pillH)
         if (canvas != null) {
-            canvas.drawText(docTitle, left, y + 13f, bigTitlePaint)
+            canvas.drawText(safeDocTitle, left, y + 13f, bigTitlePaint)
             canvas.drawRoundRect(pillRect, 8f, 8f, p.cardBorderPaint)
-            p.boldPaint.textSize = 7.4f
-            p.boldPaint.textAlign = Paint.Align.CENTER
-            val fm = p.boldPaint.fontMetrics
+            val pillTextPaint = TextPaint(p.boldPaint).apply {
+                textSize = 7.4f
+                textAlign = Paint.Align.CENTER
+                isLinearText = true
+                isSubpixelText = true
+            }
+            val fm = pillTextPaint.fontMetrics
             val pillCenterY = pillRect.centerY() - (fm.ascent + fm.descent) / 2f
             canvas.drawText(
-                TextUtils.ellipsize(statusPillText.uppercase(), p.boldPaint, pillW - 12f, TextUtils.TruncateAt.END).toString(),
+                clipText(statusPillText.uppercase(), pillTextPaint, pillW - 12f),
                 pillRect.centerX(),
                 pillCenterY,
-                p.boldPaint
+                pillTextPaint
             )
 
             val gradStartX = left + titleWidth + 10f
@@ -587,19 +864,42 @@ object A4PrintHelper {
         val rightCardX = left + cardW + colGap
         val cardPad = 8f
 
-        val labelPaint = TextPaint(p.textPaint).apply { textSize = 7.6f }
-        val valPaint = TextPaint(p.boldPaint).apply { textSize = 7.7f }
+        val cardHeaderPaint = TextPaint(p.mutedPaint).apply {
+            textAlign = Paint.Align.LEFT
+            textSize = 7.0f
+            isLinearText = true
+            isSubpixelText = true
+        }
+        val labelPaint = TextPaint(p.textPaint).apply {
+            textSize = 7.6f
+            textAlign = Paint.Align.LEFT
+            isLinearText = true
+            isSubpixelText = true
+        }
+        val valPaint = TextPaint(p.boldPaint).apply {
+            textSize = 7.7f
+            isLinearText = true
+            isSubpixelText = true
+        }
 
-        data class MeasuredRow(val label: String, val valueLayout: StaticLayout, val height: Float)
+        data class MeasuredRow(
+            val label: String,
+            val labelW: Float,
+            val valueLayout: StaticLayout,
+            val height: Float
+        )
+
+        val maxLabelW = (cardW - cardPad * 2f) * 0.44f
 
         fun measureCard(items: List<Pair<String, String>>): Pair<List<MeasuredRow>, Float> {
             val rows = items.map { (lbl, rawVal) ->
-                val cleanVal = rawVal.ifBlank { "Not provided" }
-                val labelW = labelPaint.measureText(lbl)
-                val maxValW = (cardW - cardPad * 2f - labelW - 10f).coerceAtLeast(60f)
-                val layout = buildLayout(cleanVal, valPaint, maxValW, Layout.Alignment.ALIGN_OPPOSITE)
+                val cleanVal = wrapCommaTokensForPdf(rawVal.ifBlank { "Not provided" })
+                val clippedLbl = clipText(lbl, labelPaint, maxLabelW)
+                val labelW = labelPaint.measureText(clippedLbl)
+                val bounds = computeTwoColumnCardBounds(cardX = 0f, cardW = cardW, cardPad = cardPad, labelW = labelW)
+                val layout = buildLayout(cleanVal, valPaint, bounds.maxValW, Layout.Alignment.ALIGN_OPPOSITE)
                 val rowH = max(12.5f, layout.height.toFloat() + 4f)
-                MeasuredRow(lbl, layout, rowH)
+                MeasuredRow(clippedLbl, labelW, layout, rowH)
             }
             val totalH = 19f + rows.sumOf { it.height.toDouble() }.toFloat() + 5f
             return rows to totalH
@@ -614,17 +914,21 @@ object A4PrintHelper {
             canvas.drawRoundRect(RectF(rightCardX, yTop, rightCardX + cardW, yTop + cardH), 6f, 6f, p.cardBorderPaint)
 
             fun paintCard(cardX: Float, title: String, rows: List<MeasuredRow>) {
-                p.mutedPaint.textAlign = Paint.Align.LEFT
-                p.mutedPaint.textSize = 7.0f
-                canvas.drawText(title, cardX + cardPad, yTop + 12f, p.mutedPaint)
+                canvas.drawText(
+                    clipText(title, cardHeaderPaint, cardW - cardPad * 2f),
+                    cardX + cardPad,
+                    yTop + 12f,
+                    cardHeaderPaint
+                )
 
                 var iy = yTop + 18f
                 rows.forEachIndexed { idx, row ->
-                    labelPaint.textAlign = Paint.Align.LEFT
                     canvas.drawText(row.label, cardX + cardPad, iy + 9.5f, labelPaint)
 
-                    val valX = cardX + cardW - cardPad - row.valueLayout.width
+                    val bounds = computeTwoColumnCardBounds(cardX, cardW, cardPad, row.labelW)
+                    val valX = max(bounds.valueLeftBound, bounds.valueRightBound - row.valueLayout.width)
                     canvas.save()
+                    canvas.clipRect(bounds.valueLeftBound, iy, bounds.valueRightBound, iy + row.height)
                     canvas.translate(valX, iy + 1.5f)
                     row.valueLayout.draw(canvas)
                     canvas.restore()
@@ -698,12 +1002,16 @@ object A4PrintHelper {
             val h = 15f
             if (canvas != null) {
                 canvas.drawRect(RectF(left, yTop, right, yTop + h), p.subHeaderPaint)
-                p.boldPaint.textSize = 7.8f
-                p.boldPaint.textAlign = Paint.Align.LEFT
-                val fm = p.boldPaint.fontMetrics
+                val bannerPaint = TextPaint(p.boldPaint).apply {
+                    textSize = 7.8f
+                    textAlign = Paint.Align.LEFT
+                    isLinearText = true
+                    isSubpixelText = true
+                }
+                val fm = bannerPaint.fontMetrics
                 val textY = yTop + h / 2f - (fm.ascent + fm.descent) / 2f
-                val clippedBanner = clipText(texts.firstOrNull().orEmpty(), p.boldPaint, CONTENT_WIDTH - 14f)
-                canvas.drawText(clippedBanner, left + 7f, textY, p.boldPaint)
+                val clippedBanner = clipText(texts.firstOrNull().orEmpty(), bannerPaint, CONTENT_WIDTH - 14f)
+                canvas.drawText(clippedBanner, left + 7f, textY, bannerPaint)
                 canvas.drawRect(RectF(left, yTop, right, yTop + h), p.cardBorderPaint)
             }
             return yTop + h
@@ -718,9 +1026,21 @@ object A4PrintHelper {
             val txt = texts.getOrElse(i) { "" }
             if (txt.isNotBlank()) {
                 val cellPaint = when {
-                    isBlackHeader -> TextPaint(p.whiteBoldPaint).apply { textSize = 7.6f }
-                    boldMask?.getOrNull(i) == true -> TextPaint(p.boldPaint).apply { textSize = 8.0f }
-                    else -> TextPaint(p.textPaint).apply { textSize = 8.0f }
+                    isBlackHeader -> TextPaint(p.whiteBoldPaint).apply {
+                        textSize = 7.6f
+                        isLinearText = true
+                        isSubpixelText = true
+                    }
+                    boldMask?.getOrNull(i) == true -> TextPaint(p.boldPaint).apply {
+                        textSize = 8.0f
+                        isLinearText = true
+                        isSubpixelText = true
+                    }
+                    else -> TextPaint(p.textPaint).apply {
+                        textSize = 8.0f
+                        isLinearText = true
+                        isSubpixelText = true
+                    }
                 }
                 val align = when (aligns?.getOrNull(i) ?: if (isBlackHeader) Paint.Align.CENTER else Paint.Align.LEFT) {
                     Paint.Align.CENTER -> Layout.Alignment.ALIGN_CENTER
@@ -1209,45 +1529,66 @@ object A4PrintHelper {
             c.drawRoundRect(RectF(leftSumX, y, leftSumX + leftSumW, y + sumBoxH), 6f, 6f, p.cardBorderPaint)
             c.drawRoundRect(RectF(rightSumX, y, rightSumX + rightSumW, y + sumBoxH), 6f, 6f, p.cardBorderPaint)
 
-            p.mutedPaint.textAlign = Paint.Align.LEFT
-            p.mutedPaint.textSize = 7.2f
+            val sumSectionPaint = TextPaint(p.mutedPaint).apply {
+                textAlign = Paint.Align.LEFT
+                textSize = 7.2f
+                isLinearText = true
+                isSubpixelText = true
+            }
+            val breakdownTitle = if (hideLinePrices) "PACKAGE BILLING SUMMARY" else "CHARGES BREAKDOWN"
             c.drawText(
-                if (hideLinePrices) "PACKAGE BILLING SUMMARY" else "CHARGES BREAKDOWN",
+                clipText(breakdownTitle, sumSectionPaint, leftSumW - 20f),
                 leftSumX + 10f,
                 y + 13f,
-                p.mutedPaint
+                sumSectionPaint
             )
 
+            val catLabelPaint = TextPaint(p.textPaint).apply {
+                textSize = 7.6f
+                textAlign = Paint.Align.LEFT
+                isLinearText = true
+                isSubpixelText = true
+            }
+            val catValPaint = TextPaint(p.boldPaint).apply {
+                textSize = 7.6f
+                textAlign = Paint.Align.RIGHT
+                isLinearText = true
+                isSubpixelText = true
+            }
             val halfSumW = (leftSumW - 28f) / 2f
             catPairs.forEachIndexed { idx, (label, valueText) ->
                 val col = idx % 2
                 val row = idx / 2
                 val cx = leftSumX + 10f + col * (halfSumW + 8f)
                 val cy = y + 27f + row * 14.5f
-                p.boldPaint.textSize = 7.6f
-                p.boldPaint.textAlign = Paint.Align.RIGHT
-                val safeVal = clipText(valueText, p.boldPaint, halfSumW * 0.55f)
-                val valW = p.boldPaint.measureText(safeVal)
-                p.textPaint.textSize = 7.6f
-                p.textPaint.textAlign = Paint.Align.LEFT
-                val safeLabel = clipText(label, p.textPaint, halfSumW - valW - 6f)
-                c.drawText(safeLabel, cx, cy, p.textPaint)
-                c.drawText(safeVal, cx + halfSumW, cy, p.boldPaint)
+                val safeVal = clipText(valueText, catValPaint, halfSumW * 0.55f)
+                val valW = catValPaint.measureText(safeVal)
+                val safeLabel = clipText(label, catLabelPaint, halfSumW - valW - 6f)
+                c.drawText(safeLabel, cx, cy, catLabelPaint)
+                c.drawText(safeVal, cx + halfSumW, cy, catValPaint)
             }
 
             var ry = y + 17f
             val rPad = 10f
+            val kvLabelPaint = TextPaint(p.textPaint).apply {
+                textSize = 8.0f
+                textAlign = Paint.Align.LEFT
+                isLinearText = true
+                isSubpixelText = true
+            }
+            val kvValPaint = TextPaint(p.boldPaint).apply {
+                textSize = 8.2f
+                textAlign = Paint.Align.RIGHT
+                isLinearText = true
+                isSubpixelText = true
+            }
             fun drawRightKV(label: String, value: String) {
                 val maxRowW = rightSumW - rPad * 2f
-                p.boldPaint.textSize = 8.2f
-                p.boldPaint.textAlign = Paint.Align.RIGHT
-                val safeVal = clipText(value, p.boldPaint, maxRowW * 0.6f)
-                val valW = p.boldPaint.measureText(safeVal)
-                p.textPaint.textSize = 8.0f
-                p.textPaint.textAlign = Paint.Align.LEFT
-                val safeLabel = clipText(label, p.textPaint, maxRowW - valW - 6f)
-                c.drawText(safeLabel, rightSumX + rPad, ry, p.textPaint)
-                c.drawText(safeVal, rightSumX + rightSumW - rPad, ry, p.boldPaint)
+                val safeVal = clipText(value, kvValPaint, maxRowW * 0.6f)
+                val valW = kvValPaint.measureText(safeVal)
+                val safeLabel = clipText(label, kvLabelPaint, maxRowW - valW - 6f)
+                c.drawText(safeLabel, rightSumX + rPad, ry, kvLabelPaint)
+                c.drawText(safeVal, rightSumX + rightSumW - rPad, ry, kvValPaint)
                 ry += 15f
             }
             if (isLumpSum) {
@@ -1259,27 +1600,35 @@ object A4PrintHelper {
 
             val yellowBox = RectF(rightSumX + 8f, y + sumBoxH - 30f, rightSumX + rightSumW - 8f, y + sumBoxH - 6f)
             c.drawRoundRect(yellowBox, 5f, 5f, p.yellowFillPaint)
-            val rawAmtText = formatInr(totals.totalAmount)
-            p.boldPaint.textSize = 10.0f
-            p.boldPaint.textAlign = Paint.Align.RIGHT
-            val amtW = p.boldPaint.measureText(rawAmtText)
-            val fmRight = p.boldPaint.fontMetrics
+            val totalValPaint = TextPaint(p.boldPaint).apply {
+                textSize = 10.0f
+                textAlign = Paint.Align.RIGHT
+                isLinearText = true
+                isSubpixelText = true
+            }
+            val totalLblPaint = TextPaint(p.boldPaint).apply {
+                textSize = 8.4f
+                textAlign = Paint.Align.LEFT
+                isLinearText = true
+                isSubpixelText = true
+            }
+            val safeAmtText = clipText(formatInr(totals.totalAmount), totalValPaint, (yellowBox.width() - 18f) * 0.6f)
+            val amtW = totalValPaint.measureText(safeAmtText)
+            val fmRight = totalValPaint.fontMetrics
             c.drawText(
-                rawAmtText,
+                safeAmtText,
                 yellowBox.right - 9f,
                 yellowBox.centerY() - (fmRight.ascent + fmRight.descent) / 2f,
-                p.boldPaint
+                totalValPaint
             )
-            p.boldPaint.textSize = 8.4f
-            p.boldPaint.textAlign = Paint.Align.LEFT
-            val fmLeft = p.boldPaint.fontMetrics
+            val fmLeft = totalLblPaint.fontMetrics
             val rawTotalLabel = if (isLumpSum && !includeMatCharge) "Agreed Package Total" else "Total Amount"
-            val clippedTotalLabel = clipText(rawTotalLabel, p.boldPaint, yellowBox.width() - 18f - amtW - 6f)
+            val clippedTotalLabel = clipText(rawTotalLabel, totalLblPaint, yellowBox.width() - 18f - amtW - 6f)
             c.drawText(
                 clippedTotalLabel,
                 yellowBox.left + 9f,
                 yellowBox.centerY() - (fmLeft.ascent + fmLeft.descent) / 2f,
-                p.boldPaint
+                totalLblPaint
             )
         }
         writer.y += sumBoxH + 8f
@@ -1341,6 +1690,8 @@ object A4PrintHelper {
             color = Color.rgb(55, 58, 66)
             typeface = p.sansRegular
             textSize = 7.6f
+            isLinearText = true
+            isSubpixelText = true
         }
         val colW = (CONTENT_WIDTH / 2f - 14f).coerceAtLeast(120f)
         val leftTermsText = WorkshopInfo.TERMS_COLUMN_LEFT.joinToString("\n")
@@ -1356,9 +1707,13 @@ object A4PrintHelper {
             val left = MARGIN
             val right = PAGE_WIDTH - MARGIN
             c.drawRoundRect(RectF(left, y, right, y + termsBoxH), 6f, 6f, p.cardBorderPaint)
-            p.boldPaint.textSize = 7.6f
-            p.boldPaint.textAlign = Paint.Align.LEFT
-            c.drawText("TERMS & CONDITIONS", left + 10f, y + 13f, p.boldPaint)
+            val termsHdrPaint = TextPaint(p.boldPaint).apply {
+                textSize = 7.6f
+                textAlign = Paint.Align.LEFT
+                isLinearText = true
+                isSubpixelText = true
+            }
+            c.drawText(clipText("TERMS & CONDITIONS", termsHdrPaint, CONTENT_WIDTH - 20f), left + 10f, y + 13f, termsHdrPaint)
 
             c.save()
             c.translate(left + 10f, y + 19f)
@@ -1381,13 +1736,22 @@ object A4PrintHelper {
             val right = PAGE_WIDTH - MARGIN
             val sigLineY = writer.y + 22f
             c.drawLine(left, sigLineY, left + 175f, sigLineY, p.sigLinePaint)
-            p.boldPaint.textSize = 8.2f
-            p.boldPaint.textAlign = Paint.Align.LEFT
-            c.drawText(clipText("Customer Signature", p.boldPaint, CONTENT_WIDTH * 0.48f), left, sigLineY + 11f, p.boldPaint)
+            val sigLeftPaint = TextPaint(p.boldPaint).apply {
+                textSize = 8.2f
+                textAlign = Paint.Align.LEFT
+                isLinearText = true
+                isSubpixelText = true
+            }
+            c.drawText(clipText("Customer Signature", sigLeftPaint, CONTENT_WIDTH * 0.48f), left, sigLineY + 11f, sigLeftPaint)
 
             c.drawLine(right - 205f, sigLineY, right, sigLineY, p.sigLinePaint)
-            p.boldPaint.textAlign = Paint.Align.RIGHT
-            c.drawText(clipText("Authorised Signature, ${WorkshopInfo.NAME}", p.boldPaint, CONTENT_WIDTH * 0.48f), right, sigLineY + 11f, p.boldPaint)
+            val sigRightPaint = TextPaint(p.boldPaint).apply {
+                textSize = 8.2f
+                textAlign = Paint.Align.RIGHT
+                isLinearText = true
+                isSubpixelText = true
+            }
+            c.drawText(clipText("Authorised Signature, ${WorkshopInfo.NAME}", sigRightPaint, CONTENT_WIDTH * 0.48f), right, sigLineY + 11f, sigRightPaint)
         }
         writer.y += sigBlockH
 
@@ -1462,21 +1826,7 @@ object A4PrintHelper {
         )
 
         // 2. Customer & Vehicle Cards (clean, no "-" placeholders)
-        val leftItems = buildList {
-            add("Customer Name" to order.customerName.ifBlank { "Not provided" })
-            add("Phone" to order.phone.ifBlank { "Not provided" })
-            if (order.address.isNotBlank()) add("Address" to order.address)
-            add("Order Ref." to order.orderNo.ifBlank { "Pending" })
-            add("Work Status" to order.workStatus.ifBlank { "Pending" })
-        }
-        val rightItems = buildList {
-            add("Reg. Number" to order.vehicleRegNo.ifBlank { "Not provided" })
-            val modelColour = listOf(order.carModel, order.colour).filter { it.isNotBlank() }.joinToString(" • ")
-            if (modelColour.isNotBlank()) add("Model / Colour" to modelColour)
-            if (order.engineNo.isNotBlank()) add("Engine No." to order.engineNo)
-            if (order.chassisNo.isNotBlank()) add("Chassis No." to order.chassisNo)
-            add("Order Date" to order.date.ifBlank { todayDateString() })
-        }
+        val (leftItems, rightItems) = buildReceiptInfoCardItems(order)
         writer.y = drawTwoColumnInfoCards(
             canvas = if (dryRun) null else writer.canvas,
             p = p,
@@ -1710,62 +2060,11 @@ object A4PrintHelper {
             color = p.brandBlack
             typeface = p.sansBold
             textSize = 8.4f
+            isLinearText = true
+            isSubpixelText = true
         }
         val wordsLayout = buildLayout(wordsText, wordsPaint, (rightSumW - 22f).coerceAtLeast(90f))
-        val workLabour = totals.denting + totals.painting + totals.mechanical + totals.wiring +
-            totals.interior + totals.exterior + totals.other
-        val includeMatReceiptLine = order.includeMaterialsInReceipt && totals.materialsCost > 0.004
-        val billRows: List<Pair<String, String>> = when {
-            isLumpSum && isCombinedPackage -> buildList {
-                add("Package Total" to formatInr(totals.baseRepairCost))
-                if (includeMatReceiptLine) {
-                    add("Workshop Materials" to formatInr(totals.materialsCost))
-                }
-                add("Total Order Bill" to formatInr(totals.totalAmount))
-                add("Total Paid Till Date" to formatInr(totals.totalReceived))
-                add("Balance Due" to formatInr(totals.balanceDue))
-            }
-            isLumpSum -> buildList {
-                add("Work & Labour" to formatInr(workLabour))
-                add("Additional Work" to formatInr(totals.additionalWork))
-                add("Parts Billed" to formatInr(totals.partsBilled))
-                add("Itemized Total" to formatInr(totals.itemizedSubtotal))
-                val adjLabel = if (totals.packageAdjustment < -0.004) {
-                    "Package Discount"
-                } else {
-                    "Package Adjustment"
-                }
-                val adjValue = if (totals.packageAdjustment > 0.004) {
-                    "+${formatInr(totals.packageAdjustment)}"
-                } else {
-                    formatInr(totals.packageAdjustment)
-                }
-                add(adjLabel to adjValue)
-                add("Package Total" to formatInr(totals.baseRepairCost))
-                if (includeMatReceiptLine) {
-                    add("Workshop Materials" to formatInr(totals.materialsCost))
-                }
-                add("Total Order Bill" to formatInr(totals.totalAmount))
-                add("Total Paid Till Date" to formatInr(totals.totalReceived))
-                add("Balance Due" to formatInr(totals.balanceDue))
-            }
-            else -> buildList {
-                add("Work & Labour" to formatInr(workLabour))
-                add("Additional Work" to formatInr(totals.additionalWork))
-                add("Parts Billed" to formatInr(totals.partsBilled))
-                if (includeMatReceiptLine) {
-                    add("Workshop Materials" to formatInr(totals.materialsCost))
-                }
-                add("Total Order Bill" to formatInr(totals.totalAmount))
-                add("Total Paid Till Date" to formatInr(totals.totalReceived))
-                add("Balance Due" to formatInr(totals.balanceDue))
-            }
-        }
-        val boldBillRowStartIdx = when {
-            isLumpSum && isCombinedPackage -> if (includeMatReceiptLine) 2 else 1
-            isLumpSum -> 5 // Agreed Package Total onward (Workshop Materials, Total Order Bill, Paid, Balance)
-            else -> if (includeMatReceiptLine) 4 else 3
-        }
+        val (billRows, boldBillRowStartIdx) = buildReceiptBillRows(order)
         val leftSummaryNeededH = 26f + billRows.size * 15.5f + 10f
         val rightSummaryNeededH = 74f + wordsLayout.height.toFloat() + 14f
         val sumH = max(leftSummaryNeededH, rightSummaryNeededH)
@@ -1780,55 +2079,100 @@ object A4PrintHelper {
             c.drawRoundRect(RectF(leftSumX, y, leftSumX + leftSumW, y + sumH), 7f, 7f, p.cardBorderPaint)
             c.drawRoundRect(RectF(rightSumX, y, rightSumX + rightSumW, y + sumH), 7f, 7f, p.cardBorderPaint)
 
-            p.mutedPaint.textAlign = Paint.Align.LEFT
-            p.mutedPaint.textSize = 7.4f
-            c.drawText("ORDER BILL SUMMARY", leftSumX + 10f, y + 14f, p.mutedPaint)
+            val summaryHeaderPaint = TextPaint(p.mutedPaint).apply {
+                textAlign = Paint.Align.LEFT
+                textSize = 7.4f
+                isLinearText = true
+                isSubpixelText = true
+            }
+            c.drawText(
+                clipText("ORDER BILL SUMMARY", summaryHeaderPaint, leftSumW - 20f),
+                leftSumX + 10f,
+                y + 14f,
+                summaryHeaderPaint
+            )
+
+            // Dedicated non-shared TextPaint instances so LEFT label never overwrites RIGHT value alignment
+            val billLabelPaint = TextPaint(p.textPaint).apply {
+                textSize = 8.2f
+                textAlign = Paint.Align.LEFT
+                isLinearText = true
+                isSubpixelText = true
+            }
+            val billLabelBoldPaint = TextPaint(p.boldPaint).apply {
+                textSize = 8.2f
+                textAlign = Paint.Align.LEFT
+                isLinearText = true
+                isSubpixelText = true
+            }
+            val billValuePaint = TextPaint(p.boldPaint).apply {
+                textSize = 8.2f
+                textAlign = Paint.Align.RIGHT
+                isLinearText = true
+                isSubpixelText = true
+            }
 
             var by = y + 28f
             billRows.forEachIndexed { idx, (lbl, v) ->
-                val pLbl = if (idx >= boldBillRowStartIdx) p.boldPaint else p.textPaint
-                p.boldPaint.textSize = 8.2f
-                p.boldPaint.textAlign = Paint.Align.RIGHT
-                val safeV = clipText(v, p.boldPaint, leftSumW * 0.55f)
-                val valW = p.boldPaint.measureText(safeV)
-                pLbl.textSize = 8.2f
-                pLbl.textAlign = Paint.Align.LEFT
-                val safeLbl = clipText(lbl, pLbl, leftSumW - 20f - valW - 6f)
-                c.drawText(safeLbl, leftSumX + 10f, by, pLbl)
-                c.drawText(safeV, leftSumX + leftSumW - 10f, by, p.boldPaint)
+                val activeLabelPaint = if (idx >= boldBillRowStartIdx) billLabelBoldPaint else billLabelPaint
+                val safeV = clipText(v, billValuePaint, leftSumW * 0.55f)
+                val valW = billValuePaint.measureText(safeV)
+                val safeLbl = clipText(lbl, activeLabelPaint, leftSumW - 20f - valW - 6f)
+                c.drawText(safeLbl, leftSumX + 10f, by, activeLabelPaint)
+                c.drawText(safeV, leftSumX + leftSumW - 10f, by, billValuePaint)
                 by += 15.5f
             }
 
-            p.mutedPaint.textAlign = Paint.Align.LEFT
-            p.mutedPaint.textSize = 7.4f
-            c.drawText("PAYMENT CONFIRMATION", rightSumX + 10f, y + 14f, p.mutedPaint)
+            c.drawText(
+                clipText("PAYMENT CONFIRMATION", summaryHeaderPaint, rightSumW - 20f),
+                rightSumX + 10f,
+                y + 14f,
+                summaryHeaderPaint
+            )
 
             val yellowBar = RectF(rightSumX + 8f, y + 22f, rightSumX + rightSumW - 8f, y + 54f)
             c.drawRoundRect(yellowBar, 6f, 6f, p.yellowFillPaint)
-            val recAmtText = formatInr(receiptAmount)
-            p.boldPaint.textSize = 11.4f
-            p.boldPaint.textAlign = Paint.Align.RIGHT
-            val amtW = p.boldPaint.measureText(recAmtText)
-            val fmR = p.boldPaint.fontMetrics
+            val recAmtPaint = TextPaint(p.boldPaint).apply {
+                textSize = 11.4f
+                textAlign = Paint.Align.RIGHT
+                isLinearText = true
+                isSubpixelText = true
+            }
+            val recLblPaint = TextPaint(p.boldPaint).apply {
+                textSize = 8.8f
+                textAlign = Paint.Align.LEFT
+                isLinearText = true
+                isSubpixelText = true
+            }
+            val safeRecAmt = clipText(formatInr(receiptAmount), recAmtPaint, (yellowBar.width() - 20f) * 0.65f)
+            val amtW = recAmtPaint.measureText(safeRecAmt)
+            val fmR = recAmtPaint.fontMetrics
             c.drawText(
-                recAmtText,
+                safeRecAmt,
                 yellowBar.right - 10f,
                 yellowBar.centerY() - (fmR.ascent + fmR.descent) / 2f,
-                p.boldPaint
+                recAmtPaint
             )
-            p.boldPaint.textSize = 8.8f
-            p.boldPaint.textAlign = Paint.Align.LEFT
-            val fmL = p.boldPaint.fontMetrics
+            val fmL = recLblPaint.fontMetrics
             c.drawText(
-                clipText("AMOUNT RECEIVED", p.boldPaint, yellowBar.width() - 20f - amtW - 6f),
+                clipText("AMOUNT RECEIVED", recLblPaint, yellowBar.width() - 20f - amtW - 6f),
                 yellowBar.left + 10f,
                 yellowBar.centerY() - (fmL.ascent + fmL.descent) / 2f,
-                p.boldPaint
+                recLblPaint
             )
 
-            p.mutedPaint.textAlign = Paint.Align.LEFT
-            p.mutedPaint.textSize = 7.2f
-            c.drawText("AMOUNT IN WORDS", rightSumX + 10f, y + 68f, p.mutedPaint)
+            val wordsHdrPaint = TextPaint(p.mutedPaint).apply {
+                textAlign = Paint.Align.LEFT
+                textSize = 7.2f
+                isLinearText = true
+                isSubpixelText = true
+            }
+            c.drawText(
+                clipText("AMOUNT IN WORDS", wordsHdrPaint, rightSumW - 20f),
+                rightSumX + 10f,
+                y + 68f,
+                wordsHdrPaint
+            )
 
             c.save()
             c.translate(rightSumX + 10f, y + 73f)
@@ -1847,6 +2191,8 @@ object A4PrintHelper {
             color = Color.rgb(55, 58, 66)
             typeface = p.sansRegular
             textSize = 8.0f
+            isLinearText = true
+            isSubpixelText = true
         }
         val ackLayout = buildLayout(ackText, ackPaint, CONTENT_WIDTH - 22f)
         val ackH = 26f + ackLayout.height.toFloat()
@@ -1858,9 +2204,13 @@ object A4PrintHelper {
             val ackRect = RectF(MARGIN, y, PAGE_WIDTH - MARGIN, y + ackH)
             c.drawRoundRect(ackRect, 7f, 7f, p.softCreamPaint)
             c.drawRoundRect(ackRect, 7f, 7f, p.cardBorderPaint)
-            p.boldPaint.textSize = 7.6f
-            p.boldPaint.textAlign = Paint.Align.LEFT
-            c.drawText("DECLARATION & NOTE", MARGIN + 10f, y + 14f, p.boldPaint)
+            val ackHdrPaint = TextPaint(p.boldPaint).apply {
+                textSize = 7.6f
+                textAlign = Paint.Align.LEFT
+                isLinearText = true
+                isSubpixelText = true
+            }
+            c.drawText(clipText("DECLARATION & NOTE", ackHdrPaint, CONTENT_WIDTH - 20f), MARGIN + 10f, y + 14f, ackHdrPaint)
             c.save()
             c.translate(MARGIN + 10f, y + 20f)
             ackLayout.draw(c)
@@ -1877,13 +2227,22 @@ object A4PrintHelper {
             val right = PAGE_WIDTH - MARGIN
             val sigLineY = writer.y + 24f
             c.drawLine(left, sigLineY, left + 175f, sigLineY, p.sigLinePaint)
-            p.boldPaint.textSize = 8.4f
-            p.boldPaint.textAlign = Paint.Align.LEFT
-            c.drawText(clipText("Customer Signature", p.boldPaint, CONTENT_WIDTH * 0.48f), left, sigLineY + 12f, p.boldPaint)
+            val sigLeftPaint = TextPaint(p.boldPaint).apply {
+                textSize = 8.4f
+                textAlign = Paint.Align.LEFT
+                isLinearText = true
+                isSubpixelText = true
+            }
+            c.drawText(clipText("Customer Signature", sigLeftPaint, CONTENT_WIDTH * 0.48f), left, sigLineY + 12f, sigLeftPaint)
 
             c.drawLine(right - 205f, sigLineY, right, sigLineY, p.sigLinePaint)
-            p.boldPaint.textAlign = Paint.Align.RIGHT
-            c.drawText(clipText("Authorised Signature, ${WorkshopInfo.NAME}", p.boldPaint, CONTENT_WIDTH * 0.48f), right, sigLineY + 12f, p.boldPaint)
+            val sigRightPaint = TextPaint(p.boldPaint).apply {
+                textSize = 8.4f
+                textAlign = Paint.Align.RIGHT
+                isLinearText = true
+                isSubpixelText = true
+            }
+            c.drawText(clipText("Authorised Signature, ${WorkshopInfo.NAME}", sigRightPaint, CONTENT_WIDTH * 0.48f), right, sigLineY + 12f, sigRightPaint)
         }
         writer.y += sigBlockH
 

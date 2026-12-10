@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -85,10 +83,10 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -150,6 +148,7 @@ import com.example.model.WorkLine
 import com.example.model.WorkStatus
 import com.example.model.WorkType
 import com.example.ui.components.DateFieldWithPicker
+import com.example.ui.components.FastWrapRow
 import com.example.ui.components.FollowUpPillBadge
 import com.example.ui.components.MaterialHardwareVectorBadge
 import com.example.ui.components.PaymentStatusBadge
@@ -178,8 +177,6 @@ private val FormRadius7 = RoundedCornerShape(7.dp)
 private val FormRadius6 = RoundedCornerShape(6.dp)
 private val FormRadius5 = RoundedCornerShape(5.dp)
 private val FormRadius4 = RoundedCornerShape(4.dp)
-private val VerticalSectionAccentBrush = Brush.verticalGradient(listOf(WorkshopRed, WorkshopYellow))
-private val TotalBannerYellowBrush = Brush.horizontalGradient(listOf(WorkshopYellow, Color(0xFFFFD54F)))
 
 @Composable
 private fun FormQuickChip(
@@ -301,6 +298,7 @@ fun LazyListScope.customerAndVehicleItems(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .graphicsLayer()
                 .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
                 .padding(8.dp),
@@ -364,6 +362,7 @@ fun LazyListScope.customerAndVehicleItems(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .graphicsLayer()
                 .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
                 .padding(8.dp),
@@ -413,6 +412,20 @@ fun LazyListScope.customerAndVehicleItems(
                         modifier = Modifier.weight(1.05f)
                     )
                 }
+            }
+        }
+    }
+
+    if (!isWide) {
+        item(key = "order_work_status_row", contentType = "form_row") {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer()
+                    .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
+                    .padding(8.dp)
+            ) {
                 WorkshopDropdownField(
                     label = "Work Status",
                     selectedValue = order.workStatus,
@@ -435,6 +448,7 @@ fun LazyListScope.customerAndVehicleItems(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .graphicsLayer()
                 .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
                 .padding(8.dp),
@@ -491,6 +505,18 @@ fun LazyListScope.customerAndVehicleItems(
                     testTag = "input_phone"
                 )
             }
+        }
+    }
+
+    item(key = "customer_address_row", contentType = "form_row") {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer()
+                .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
+                .padding(8.dp)
+        ) {
             WorkshopTextField(
                 value = order.address,
                 onValueChange = { onOrderChange(order.copy(address = it)) },
@@ -535,6 +561,7 @@ fun LazyListScope.customerAndVehicleItems(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .graphicsLayer()
                 .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
                 .padding(8.dp),
@@ -595,19 +622,23 @@ fun LazyListScope.customerAndVehicleItems(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Column {
+                        Column(modifier = Modifier.weight(1f, fill = false)) {
                             Text(
                                 text = "Returning vehicle • ${m.pastOrderCount} past order(s)",
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = listOf(m.customerName, m.phone, m.carModel)
                                     .filter { it.isNotBlank() }
                                     .joinToString(" • "),
                                 fontSize = 10.5.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -636,7 +667,7 @@ fun LazyListScope.customerAndVehicleItems(
                             .heightIn(min = 32.dp)
                             .testTag("autofill_vehicle_button")
                     ) {
-                        Text("Auto-Fill", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("Auto-Fill", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -644,74 +675,92 @@ fun LazyListScope.customerAndVehicleItems(
     }
 
     item(key = "vehicle_engine_chassis_row", contentType = "form_row") {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .graphicsLayer()
                 .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
                 .padding(8.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp)
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                WorkshopTextField(
-                    value = order.engineNo,
-                    onValueChange = { onOrderChange(order.copy(engineNo = sanitizeVehicleRegInput(it))) },
-                    label = "Engine No.",
-                    capitalization = KeyboardCapitalization.Characters,
-                    showClearButton = true,
-                    testTag = "input_engine_no",
-                    modifier = Modifier.weight(1f)
-                )
-                WorkshopTextField(
-                    value = order.chassisNo,
-                    onValueChange = { onOrderChange(order.copy(chassisNo = sanitizeVehicleRegInput(it))) },
-                    label = "Chassis No.",
-                    capitalization = KeyboardCapitalization.Characters,
-                    showClearButton = true,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            WorkshopTextField(
+                value = order.engineNo,
+                onValueChange = { onOrderChange(order.copy(engineNo = sanitizeVehicleRegInput(it))) },
+                label = "Engine No.",
+                capitalization = KeyboardCapitalization.Characters,
+                showClearButton = true,
+                testTag = "input_engine_no",
+                modifier = Modifier.weight(1f)
+            )
+            WorkshopTextField(
+                value = order.chassisNo,
+                onValueChange = { onOrderChange(order.copy(chassisNo = sanitizeVehicleRegInput(it))) },
+                label = "Chassis No.",
+                capitalization = KeyboardCapitalization.Characters,
+                showClearButton = true,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                WorkshopTextField(
-                    value = order.colour,
-                    onValueChange = { onOrderChange(order.copy(colour = it)) },
-                    label = "Colour",
-                    capitalization = KeyboardCapitalization.Words,
-                    showClearButton = true,
-                    modifier = Modifier.weight(1f)
-                )
-                WorkshopTextField(
-                    value = order.kmsDriven,
-                    onValueChange = { incoming ->
-                        onOrderChange(order.copy(kmsDriven = incoming.filter { it.isDigit() }))
-                    },
-                    label = "KMs Driven",
-                    keyboardType = KeyboardType.Number,
-                    showClearButton = true,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+    item(key = "vehicle_colour_kms_row", contentType = "form_row") {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer()
+                .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
+                .padding(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            WorkshopTextField(
+                value = order.colour,
+                onValueChange = { onOrderChange(order.copy(colour = it)) },
+                label = "Colour",
+                capitalization = KeyboardCapitalization.Words,
+                showClearButton = true,
+                modifier = Modifier.weight(1f)
+            )
+            WorkshopTextField(
+                value = order.kmsDriven,
+                onValueChange = { incoming ->
+                    onOrderChange(order.copy(kmsDriven = incoming.filter { it.isDigit() }))
+                },
+                label = "KMs Driven",
+                keyboardType = KeyboardType.Number,
+                showClearButton = true,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                DateFieldWithPicker(
-                    value = order.entryDate,
-                    onValueChange = { onOrderChange(order.copy(entryDate = it)) },
-                    label = "Entry Date",
-                    modifier = Modifier.weight(1f)
-                )
-                DateFieldWithPicker(
-                    value = order.exitDate,
-                    onValueChange = { onOrderChange(order.copy(exitDate = it)) },
-                    label = "Exit Date",
-                    modifier = Modifier.weight(1f)
-                )
-            }
+    item(key = "vehicle_entry_exit_row", contentType = "form_row") {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer()
+                .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
+                .padding(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            DateFieldWithPicker(
+                value = order.entryDate,
+                onValueChange = { onOrderChange(order.copy(entryDate = it)) },
+                label = "Entry Date",
+                modifier = Modifier.weight(1f)
+            )
+            DateFieldWithPicker(
+                value = order.exitDate,
+                onValueChange = { onOrderChange(order.copy(exitDate = it)) },
+                label = "Exit Date",
+                modifier = Modifier.weight(1f)
+            )
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 fun LazyListScope.insuranceAndSurveyorItems(
     order: RepairOrder,
     onOrderChange: (RepairOrder) -> Unit,
@@ -755,6 +804,7 @@ fun LazyListScope.insuranceAndSurveyorItems(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .graphicsLayer()
                 .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
                 .padding(8.dp),
@@ -826,28 +876,49 @@ fun LazyListScope.insuranceAndSurveyorItems(
                 showClearButton = true,
                 testTag = "input_insurance_company"
             )
+        }
+    }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                WorkshopTextField(
-                    value = order.claimRefNo,
-                    onValueChange = { onOrderChange(order.copy(claimRefNo = it.uppercase())) },
-                    label = "Claim Number",
-                    capitalization = KeyboardCapitalization.Characters,
-                    showClearButton = true,
-                    testTag = "input_claim_no",
-                    modifier = Modifier.weight(1f)
-                )
-                WorkshopTextField(
-                    value = order.policyNumber,
-                    onValueChange = { onOrderChange(order.copy(policyNumber = it.uppercase())) },
-                    label = "Policy Number",
-                    capitalization = KeyboardCapitalization.Characters,
-                    showClearButton = true,
-                    testTag = "input_policy_no",
-                    modifier = Modifier.weight(1f)
-                )
-            }
+    item(key = "insurance_claim_policy_row", contentType = "form_row") {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer()
+                .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
+                .padding(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            WorkshopTextField(
+                value = order.claimRefNo,
+                onValueChange = { onOrderChange(order.copy(claimRefNo = it.uppercase())) },
+                label = "Claim Number",
+                capitalization = KeyboardCapitalization.Characters,
+                showClearButton = true,
+                testTag = "input_claim_no",
+                modifier = Modifier.weight(1f)
+            )
+            WorkshopTextField(
+                value = order.policyNumber,
+                onValueChange = { onOrderChange(order.copy(policyNumber = it.uppercase())) },
+                label = "Policy Number",
+                capitalization = KeyboardCapitalization.Characters,
+                showClearButton = true,
+                testTag = "input_policy_no",
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
 
+    item(key = "insurance_policy_expiry_row", contentType = "form_row") {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer()
+                .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
+                .padding(8.dp)
+        ) {
             DateFieldWithPicker(
                 value = order.policyExpiryDate,
                 onValueChange = { onOrderChange(order.copy(policyExpiryDate = it)) },
@@ -865,13 +936,10 @@ fun LazyListScope.insuranceAndSurveyorItems(
     }
 
     item(key = "insurance_surveyor_fields", contentType = "form_row") {
-        val context = LocalContext.current
-        val haptic = LocalHapticFeedback.current
-        val activeStage = SurveyStage.fromLabel(order.surveyStage)
-
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .graphicsLayer()
                 .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
                 .padding(8.dp),
@@ -922,7 +990,23 @@ fun LazyListScope.insuranceAndSurveyorItems(
                     testTag = "input_surveyor_phone"
                 )
             }
+        }
+    }
 
+    item(key = "insurance_surveyor_stage_row", contentType = "form_row") {
+        val context = LocalContext.current
+        val haptic = LocalHapticFeedback.current
+        val activeStage = SurveyStage.fromLabel(order.surveyStage)
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer()
+                .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
+                .padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(7.dp)
@@ -978,10 +1062,10 @@ fun LazyListScope.insuranceAndSurveyorItems(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            FlowRow(
+            FastWrapRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalGap = 6.dp,
+                verticalGap = 6.dp
             ) {
                 SurveyStage.entries.forEach { stage ->
                     val selected = activeStage == stage
@@ -1041,7 +1125,6 @@ fun LazyListScope.insuranceAndSurveyorItems(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 fun LazyListScope.customerFollowUpItems(
     order: RepairOrder,
     onOrderChange: (RepairOrder) -> Unit,
@@ -1068,6 +1151,7 @@ fun LazyListScope.customerFollowUpItems(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .graphicsLayer()
                 .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
                 .padding(8.dp),
@@ -1164,6 +1248,7 @@ fun LazyListScope.customerFollowUpItems(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .graphicsLayer()
                 .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
                 .padding(8.dp),
@@ -1203,10 +1288,10 @@ fun LazyListScope.customerFollowUpItems(
                 }
             }
 
-            FlowRow(
+            FastWrapRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp)
+                horizontalGap = 6.dp,
+                verticalGap = 5.dp
             ) {
                 FormQuickChip(
                     label = "Today",
@@ -1262,7 +1347,18 @@ fun LazyListScope.customerFollowUpItems(
                     )
                 }
             }
+        }
+    }
 
+    item(key = "customer_followup_notes_row", contentType = "form_row") {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer()
+                .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
+                .padding(8.dp)
+        ) {
             WorkshopTextField(
                 value = order.followUpNotes,
                 onValueChange = { onOrderChange(order.copy(followUpNotes = it)) },
@@ -1310,8 +1406,12 @@ private fun SectionTaskProgressBanner(summary: TaskProgressSummary) {
                 text = "${summary.inProgress} In Progress • ${summary.pending} Pending",
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
-                color = if (summary.inProgress > 0) WorkshopOrangeAccent else MaterialTheme.colorScheme.onSurface
+                color = if (summary.inProgress > 0) WorkshopOrangeAccent else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
             )
+            Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = "${summary.completed}/${summary.total} Completed",
                 fontSize = 12.sp,
@@ -1320,7 +1420,9 @@ private fun SectionTaskProgressBanner(summary: TaskProgressSummary) {
                     if (isDark) StatusGreenDark else StatusGreenLight
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
-                }
+                },
+                maxLines = 1,
+                softWrap = false
             )
         }
         Spacer(
@@ -1352,6 +1454,7 @@ private fun VirtualSectionHeaderBanner(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer()
             .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
             .padding(horizontal = 11.dp, vertical = 8.dp),
@@ -1370,7 +1473,7 @@ private fun VirtualSectionHeaderBanner(
                     modifier = Modifier
                         .width(3.5.dp)
                         .height(18.dp)
-                        .background(VerticalSectionAccentBrush, FormRadius4)
+                        .background(WorkshopRed, FormRadius4)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Column(modifier = Modifier.weight(1f)) {
@@ -1535,6 +1638,7 @@ private fun WorkLineCardItem(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer()
             .bringIntoViewRequester(bringIntoViewRequester)
             .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
@@ -1550,7 +1654,9 @@ private fun WorkLineCardItem(
                 text = "#${index + 1}",
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                softWrap = false
             )
             WorkTypeSelectorPill(
                 selectedType = line.type,
@@ -1729,6 +1835,8 @@ private fun WorkTypeSelectorPill(
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
             Icon(
@@ -1938,6 +2046,7 @@ private fun AdditionalWorkCardItem(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer()
             .bringIntoViewRequester(bringIntoViewRequester)
             .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
@@ -1953,8 +2062,12 @@ private fun AdditionalWorkCardItem(
                 text = "Extra #${index + 1}",
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
             )
+            Spacer(modifier = Modifier.width(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(
                     onClick = {
@@ -2309,6 +2422,7 @@ private fun PartEditorCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer()
             .bringIntoViewRequester(bringIntoViewRequester)
             .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
@@ -2325,7 +2439,9 @@ private fun PartEditorCard(
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.weight(1f)
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
             )
             Spacer(modifier = Modifier.width(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2337,7 +2453,9 @@ private fun PartEditorCard(
                         MaterialTheme.colorScheme.onSurfaceVariant
                     } else {
                         MaterialTheme.colorScheme.onSurface
-                    }
+                    },
+                    maxLines = 1,
+                    softWrap = false
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 IconButton(
@@ -2439,7 +2557,7 @@ private fun PartEditorCard(
             ) {
                 Icon(Icons.Default.Category, contentDescription = "Manage Categories", modifier = Modifier.size(15.dp))
                 Spacer(modifier = Modifier.width(3.dp))
-                Text("Edit", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                Text("Edit", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             }
         }
 
@@ -2699,7 +2817,6 @@ private fun SearchableVendorDropdownField(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 fun LazyListScope.advancePaymentsItems(
     payments: List<PaymentLine>,
     totals: OrderTotals,
@@ -2766,12 +2883,16 @@ fun LazyListScope.advancePaymentsItems(
                             text = "Balance Due: ${formatInr(totals.balanceDue)}",
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = "Tap Mark Paid or use quick-fill chips",
                             fontSize = 10.5.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     Spacer(modifier = Modifier.width(6.dp))
@@ -2790,7 +2911,7 @@ fun LazyListScope.advancePaymentsItems(
                         ) {
                             Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(15.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Mark Paid", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                            Text("Mark Paid", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                         }
                         if (markPaidMenuExpanded) {
                             DropdownMenu(
@@ -2815,10 +2936,10 @@ fun LazyListScope.advancePaymentsItems(
                 }
 
                 // 1-tap quick-fill payment chips
-                FlowRow(
+                FastWrapRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                    horizontalGap = 6.dp,
+                    verticalGap = 5.dp
                 ) {
                     FormQuickChip(
                         label = "Full (${formatInr(totals.balanceDue)})",
@@ -2863,7 +2984,9 @@ fun LazyListScope.advancePaymentsItems(
                         text = "Order automatically marked Paid in Full",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = greenTint
+                        color = greenTint,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -2997,6 +3120,7 @@ private fun PaymentLineCardItem(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer()
             .bringIntoViewRequester(bringIntoViewRequester)
             .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
@@ -3010,13 +3134,17 @@ private fun PaymentLineCardItem(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.weight(1f, fill = false)
             ) {
                 Text(
                     text = "Payment #${index + 1}",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
                 if (pay.timestamp.isNotBlank()) {
                     Text(
@@ -3024,12 +3152,15 @@ private fun PaymentLineCardItem(
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier
                             .background(MaterialTheme.colorScheme.surfaceVariant, FormRadius4)
                             .padding(horizontal = 5.dp, vertical = 1.dp)
                     )
                 }
             }
+            Spacer(modifier = Modifier.width(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (pay.amount > 0.001) {
                     TextButton(
@@ -3043,7 +3174,7 @@ private fun PaymentLineCardItem(
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(modifier = Modifier.width(3.dp))
-                        Text("Receipt", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                        Text("Receipt", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                     }
                 }
                 IconButton(
@@ -3268,12 +3399,16 @@ fun DualCostSummaryCard(
                         text = "Total Cost (With Materials)",
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = "Customer Receipt Total: ${formatInr(totals.totalAmount)}",
                         fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 Spacer(modifier = Modifier.width(8.dp))
@@ -3282,6 +3417,8 @@ fun DualCostSummaryCard(
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    softWrap = false,
                     modifier = Modifier.testTag("dual_total_with_materials")
                 )
             }
@@ -3300,7 +3437,9 @@ fun DualCostSummaryCard(
                             text = "Include Materials in Customer Receipt",
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = if (includeMaterialsInReceipt) {
@@ -3309,9 +3448,12 @@ fun DualCostSummaryCard(
                                 "OFF: Tracked internally without billing on receipt"
                             },
                             fontSize = 10.5.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
+                    Spacer(modifier = Modifier.width(8.dp))
                     Switch(
                         checked = includeMaterialsInReceipt,
                         onCheckedChange = onToggleIncludeInReceipt,
@@ -3374,13 +3516,15 @@ fun LazyListScope.orderMaterialsSectionItems(
                                 modifier = Modifier.size(13.dp)
                             )
                             Spacer(modifier = Modifier.width(3.dp))
-                            Text("Categories / Sizes", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = WorkshopYellow)
+                            Text("Categories / Sizes", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = WorkshopYellow, maxLines = 1, softWrap = false)
                         }
                         Text(
                             text = formatInr(totalMaterialsCost),
                             fontSize = 13.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = WorkshopOrangeAccent
+                            color = WorkshopOrangeAccent,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -3433,6 +3577,7 @@ fun LazyListScope.orderMaterialsSectionItems(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .graphicsLayer()
                     .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
                     .border(
                         1.dp,
@@ -3449,7 +3594,9 @@ fun LazyListScope.orderMaterialsSectionItems(
                         text = "Add Materials to Customer Receipt",
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = if (includeMaterialsInReceipt) {
@@ -3458,7 +3605,9 @@ fun LazyListScope.orderMaterialsSectionItems(
                             "OFF • Tracked for workshop only (hidden on receipt)"
                         },
                         fontSize = 10.5.sp,
-                        color = if (includeMaterialsInReceipt) WorkshopRed else MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (includeMaterialsInReceipt) WorkshopRed else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 Spacer(modifier = Modifier.width(8.dp))
@@ -3496,6 +3645,8 @@ fun LazyListScope.orderMaterialsSectionItems(
                                 text = "${sum.materialName}$sizeLabel × ${formatQty(sum.totalQty)}",
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
@@ -3503,7 +3654,9 @@ fun LazyListScope.orderMaterialsSectionItems(
                                 text = formatInr(sum.totalAmount),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
@@ -3607,7 +3760,6 @@ fun LazyListScope.orderMaterialsSectionItems(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun OrderMaterialPickerFooter(
     catalogMaterials: List<MaterialItem>,
@@ -3684,15 +3836,26 @@ private fun OrderMaterialPickerFooter(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
-                            Text("Pick Workshop Item", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Column(modifier = Modifier.weight(1f, fill = false)) {
                             Text(
-                                "Tap an item or pick a size directly",
+                                text = "Pick Workshop Item",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "Tap an item or pick a size directly",
                                 fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
-                        TextButton(onClick = { showCatalogDialog = false }) { Text("Close") }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        TextButton(onClick = { showCatalogDialog = false }) {
+                            Text("Close", maxLines = 1, softWrap = false)
+                        }
                     }
 
                     StreamlinedSearchBar(
@@ -3768,7 +3931,9 @@ private fun OrderMaterialPickerFooter(
                                             Text(
                                                 text = mat.name + singleSizeHint,
                                                 fontSize = 13.sp,
-                                                fontWeight = FontWeight.Bold
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                             Row(
                                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -3778,7 +3943,9 @@ private fun OrderMaterialPickerFooter(
                                                     text = "Stock: ${formatQty(mat.stockQty)}",
                                                     fontSize = 11.sp,
                                                     color = if (mat.isLowStock) WorkshopRed else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    fontWeight = if (mat.isLowStock) FontWeight.Bold else FontWeight.Normal
+                                                    fontWeight = if (mat.isLowStock) FontWeight.Bold else FontWeight.Normal,
+                                                    maxLines = 1,
+                                                    softWrap = false
                                                 )
                                                 if (mat.isLowStock) {
                                                     Icon(
@@ -3794,14 +3961,16 @@ private fun OrderMaterialPickerFooter(
                                             text = formatInr(mat.rateForSize(if (matKind == MaterialSizeKind.LOCK_NO_SIZE) "" else mat.sizeVariant)),
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.primary
+                                            color = MaterialTheme.colorScheme.primary,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                     }
                                     if (visibleSizeRates.isNotEmpty()) {
-                                        FlowRow(
+                                        FastWrapRow(
                                             modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                            horizontalGap = 5.dp,
+                                            verticalGap = 4.dp
                                         ) {
                                             val sizePillBg = WorkshopYellow
                                                 .copy(alpha = 0.35f)
@@ -3837,7 +4006,6 @@ private fun OrderMaterialPickerFooter(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun OrderMaterialUsageCard(
     index: Int,
@@ -3867,6 +4035,7 @@ private fun OrderMaterialUsageCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer()
             .background(MaterialTheme.colorScheme.surface, FormCardRadius10)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FormCardRadius10)
             .padding(8.dp),
@@ -3892,9 +4061,11 @@ private fun OrderMaterialUsageCard(
                     text = "#${index + 1}",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    softWrap = false
                 )
-                Box {
+                Box(modifier = Modifier.weight(1f, fill = false)) {
                     val catPillBg = MaterialTheme.colorScheme.surfaceVariant
                         .copy(alpha = 0.7f)
                         .compositeOver(MaterialTheme.colorScheme.surface)
@@ -3909,7 +4080,10 @@ private fun OrderMaterialUsageCard(
                             text = usage.category.ifBlank { UNCATEGORIZED_CATEGORY },
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
                         Icon(
                             imageVector = Icons.Default.KeyboardArrowDown,
@@ -3953,18 +4127,23 @@ private fun OrderMaterialUsageCard(
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (isDark) WorkshopYellow else WorkshopBlack,
+                        maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier
                             .background(customBg, FormRadius4)
                             .padding(horizontal = 5.dp, vertical = 1.dp)
                     )
                 }
             }
+            Spacer(modifier = Modifier.width(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = formatInr(usage.effectiveAmount),
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    softWrap = false
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
@@ -4049,10 +4228,10 @@ private fun OrderMaterialUsageCard(
                 }
             }
             if (sizeEntries.isNotEmpty() || sizeKind == MaterialSizeKind.SCREW_INCHES || sizeKind == MaterialSizeKind.NUT_BOLT_WASHER_NO) {
-                FlowRow(
+                FastWrapRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                    horizontalGap = 5.dp,
+                    verticalGap = 5.dp
                 ) {
                     val unselectedChipBg = MaterialTheme.colorScheme.surfaceVariant
                         .copy(alpha = 0.5f)
@@ -4290,7 +4469,9 @@ fun LumpSumPackageDealCard(
                             text = "PACKAGE",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (isDark) WorkshopYellow else WorkshopBlack
+                            color = if (isDark) WorkshopYellow else WorkshopBlack,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -4375,7 +4556,9 @@ fun LumpSumPackageDealCard(
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.weight(1f)
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false)
                                     )
                                     if (isSelected) {
                                         Spacer(modifier = Modifier.width(4.dp))
@@ -4426,8 +4609,13 @@ fun LumpSumPackageDealCard(
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.testTag("lump_sum_itemized_subtotal")
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .testTag("lump_sum_itemized_subtotal")
                     )
+                    Spacer(modifier = Modifier.width(6.dp))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -4437,6 +4625,8 @@ fun LumpSumPackageDealCard(
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.testTag("lump_sum_agreed_amount")
                         )
                         if (kotlin.math.abs(adj) > 0.004) {
@@ -4450,6 +4640,8 @@ fun LumpSumPackageDealCard(
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = adjColor,
+                                    maxLines = 1,
+                                    softWrap = false,
                                     modifier = Modifier.testTag("lump_sum_adjustment_badge")
                                 )
                             }
@@ -4530,7 +4722,7 @@ fun TotalsBreakdownSection(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(TotalBannerYellowBrush, FormRadius9)
+                    .background(WorkshopYellow, FormRadius9)
             ) {
                 Row(
                     modifier = Modifier
@@ -4549,6 +4741,8 @@ fun TotalsBreakdownSection(
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = WorkshopBlack,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -4557,6 +4751,8 @@ fun TotalsBreakdownSection(
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
                         color = WorkshopBlack,
+                        maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier.testTag("totals_total_amount")
                     )
                 }
@@ -4573,6 +4769,8 @@ fun TotalsBreakdownSection(
                     fontSize = 14.5.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
@@ -4581,6 +4779,8 @@ fun TotalsBreakdownSection(
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    softWrap = false,
                     modifier = Modifier.testTag("totals_balance_due")
                 )
             }
@@ -4631,6 +4831,8 @@ private fun CompactCategoryTile(
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -4639,7 +4841,9 @@ private fun CompactCategoryTile(
             text = formatInr(amount),
             fontSize = 12.sp,
             fontWeight = if (amount > 0.0) FontWeight.Bold else FontWeight.Medium,
-            color = if (amount > 0.0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+            color = if (amount > 0.0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false
         )
     }
 }
@@ -4656,6 +4860,8 @@ private fun TotalRow(label: String, amount: Double, bold: Boolean = false) {
             fontSize = 13.sp,
             fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
             color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
         Spacer(modifier = Modifier.width(8.dp))
@@ -4663,7 +4869,9 @@ private fun TotalRow(label: String, amount: Double, bold: Boolean = false) {
             text = formatInr(amount),
             fontSize = 13.5.sp,
             fontWeight = if (bold) FontWeight.Bold else FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            softWrap = false
         )
     }
 }

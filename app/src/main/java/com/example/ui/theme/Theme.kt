@@ -86,6 +86,7 @@ fun RepairOrdersTheme(
     val startupLogoBitmap = remember(context) {
         runCatching {
             val opts = BitmapFactory.Options().apply {
+                inSampleSize = 2
                 inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888
             }
             BitmapFactory.decodeResource(context.resources, R.drawable.img_startup_logo, opts)

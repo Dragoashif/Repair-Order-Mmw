@@ -1,6 +1,5 @@
 package com.example.ui.components
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -10,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -29,17 +27,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.R
 import com.example.model.OrderListFilter
 import com.example.model.WorkStatus
 import com.example.model.WorkshopDashboardStats
@@ -60,6 +58,70 @@ private val TrackerMaterialsBg = Color(0xFF1A1E2B)
 private val TrackerTileBg = Color(0xFF212531)
 private val TrackerPinnedBgTint = Color(0xFF3A2311)
 private val TrackerMaterialsBorderTint = Color(0xFF6F3E12)
+
+val TrackerCarVector: ImageVector = ImageVector.Builder(
+    name = "TrackerCar",
+    defaultWidth = 28.dp,
+    defaultHeight = 28.dp,
+    viewportWidth = 28f,
+    viewportHeight = 28f
+).apply {
+    // Red body (#D32F2F), flat compact profile centered vertically in 28x28
+    path(fill = SolidColor(Color(0xFFD32F2F))) {
+        moveTo(2.5f, 15.2f)
+        lineTo(4.2f, 11.4f)
+        lineTo(8.5f, 8.8f)
+        lineTo(18.6f, 8.8f)
+        lineTo(22.4f, 11.8f)
+        lineTo(25.6f, 12.6f)
+        lineTo(26.2f, 15.2f)
+        lineTo(26.2f, 17.8f)
+        lineTo(1.8f, 17.8f)
+        lineTo(1.8f, 15.6f)
+        close()
+    }
+    // Dark tinted windows (#1E2430)
+    path(fill = SolidColor(Color(0xFF1E2430))) {
+        moveTo(8.9f, 9.8f)
+        lineTo(13.4f, 9.8f)
+        lineTo(13.4f, 12.6f)
+        lineTo(6.6f, 12.6f)
+        close()
+    }
+    path(fill = SolidColor(Color(0xFF1E2430))) {
+        moveTo(14.5f, 9.8f)
+        lineTo(18.2f, 9.8f)
+        lineTo(20.9f, 12.6f)
+        lineTo(14.5f, 12.6f)
+        close()
+    }
+    // Front wheel (cx=20.5, cy=17.8, r=2.5)
+    path(fill = SolidColor(Color(0xFF1E2430))) {
+        moveTo(18.0f, 17.8f)
+        arcTo(2.5f, 2.5f, 0f, true, true, 23.0f, 17.8f)
+        arcTo(2.5f, 2.5f, 0f, true, true, 18.0f, 17.8f)
+        close()
+    }
+    path(fill = SolidColor(Color(0xFFC4CAD8))) {
+        moveTo(19.3f, 17.8f)
+        arcTo(1.2f, 1.2f, 0f, true, true, 21.7f, 17.8f)
+        arcTo(1.2f, 1.2f, 0f, true, true, 19.3f, 17.8f)
+        close()
+    }
+    // Rear wheel (cx=7.5, cy=17.8, r=2.5)
+    path(fill = SolidColor(Color(0xFF1E2430))) {
+        moveTo(5.0f, 17.8f)
+        arcTo(2.5f, 2.5f, 0f, true, true, 10.0f, 17.8f)
+        arcTo(2.5f, 2.5f, 0f, true, true, 5.0f, 17.8f)
+        close()
+    }
+    path(fill = SolidColor(Color(0xFFC4CAD8))) {
+        moveTo(6.3f, 17.8f)
+        arcTo(1.2f, 1.2f, 0f, true, true, 8.7f, 17.8f)
+        arcTo(1.2f, 1.2f, 0f, true, true, 6.3f, 17.8f)
+        close()
+    }
+}.build()
 
 @Composable
 fun WorkshopLiveTrackerCard(
@@ -112,6 +174,7 @@ fun WorkshopLiveTrackerCard(
                 .fillMaxWidth()
                 .widthIn(max = 720.dp)
                 .heightIn(min = Dimens.HeaderCardMinHeight)
+                .graphicsLayer()
                 .background(TrackerDarkBg, TrackerCardShape)
                 .border(1.dp, TrackerBorderColor, TrackerCardShape)
                 .padding(horizontal = 8.dp, vertical = 7.dp),
@@ -127,13 +190,11 @@ fun WorkshopLiveTrackerCard(
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.ic_vector_car),
+                    Icon(
+                        imageVector = TrackerCarVector,
                         contentDescription = null,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .width(24.dp)
-                            .height(14.dp)
+                        tint = Color.Unspecified,
+                        modifier = Modifier.size(28.dp)
                     )
                     Box(
                         modifier = Modifier

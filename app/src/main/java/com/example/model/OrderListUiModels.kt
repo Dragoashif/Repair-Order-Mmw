@@ -104,3 +104,44 @@ sealed interface OrdersFeedUiState {
         val uiModels: List<OrderCardUiModel>
     ) : OrdersFeedUiState
 }
+
+@Immutable
+data class MaterialRateChipUi(
+    val size: String,
+    val label: String,
+    val isDefault: Boolean
+)
+
+@Immutable
+data class MaterialCardUiModel(
+    val id: String,
+    val name: String,
+    val categoryLabel: String,
+    val sizeKind: MaterialSizeKind,
+    val showSizes: Boolean,
+    val visibleDefaultSize: String,
+    val unitRateFormatted: String,
+    val perUnitLabel: String,
+    val allowedRates: List<MaterialRateChipUi>,
+    val notes: String,
+    val isLowStock: Boolean,
+    val stockText: String,
+    val alertText: String,
+    val stockColor: Color,
+    val stockBadgeBg: Color,
+    val stockBadgeBorder: Color,
+    val sizeKindBg: Color,
+    val defaultSizeBg: Color,
+    val rateDefaultBg: Color,
+    val rateNormalBg: Color,
+    val dividerColor: Color,
+    val badgeBg: Color,
+    val badgeBorder: Color
+)
+
+@Immutable
+data class MaterialFeedEntry(
+    val item: MaterialItem,
+    val ui: MaterialCardUiModel
+)
+

@@ -1372,4 +1372,74 @@ class RepairOrderLogicTest {
         assertEquals(12000.0, migratedLoaded.lumpSumAmount, 0.01)
         assertEquals(LumpSumReceiptMode.ITEMIZED_WITH_ADJUSTMENT.name, migratedLoaded.lumpSumReceiptMode)
     }
+
+    @Test
+    fun paymentReceiptLayout_longAddressAndModelColour_alignsAndFitsWithinPageBounds() {
+        val longCommaAddress =
+            "Plot 42,Sector 7,Near Bus Stand,Main Bazar Road,Line Bazar,Purnea,Bihar,854301"
+        assertTrue(longCommaAddress.length >= 75)
+
+        val order = RepairOrder(
+            id = "rcp-d4-1",
+            orderNo = "RO-318",
+            customerName = "Rajesh Kumar",
+            phone = "9876543210",
+            address = longCommaAddress,
+            vehicleRegNo = "BR11PC6789",
+            carModel = "JEEP NEW COMPASS LTD D O MT",
+            colour = "EXOTICA RED+BLACK",
+            workLines = listOf(
+                WorkLine(description = "Full Side Dent & Paint", type = "Painting", amount = 14000.0)
+            ),
+            parts = listOf(
+                PartLine(partName = "Door Cladding", qty = 1.0, rate = 3500.0, suppliedBy = PartSuppliedBy.WORKSHOP.label)
+            ),
+            isLumpSumDeal = true,
+            lumpSumAmount = 15000.0,
+            lumpSumReceiptMode = LumpSumReceiptMode.ITEMIZED_WITH_ADJUSTMENT.name,
+            payments = listOf(
+                PaymentLine(date = "10/12/2026", mode = "UPI", reference = "Advance", receivedBy = "Workshop", amount = 8000.0)
+            )
+        )
+
+        val report = A4PrintHelper.auditPaymentReceiptLayoutGeometry(order)
+        val minX = report.margin
+        val maxX = report.pageWidth - report.margin
+
+        // 1. All card rows and summary rows stay within printable page bounds
+        (report.leftInfoRows + report.rightInfoRows).forEach { row ->
+            assertTrue(row.labelLeftX >= minX)
+            assertTrue(row.labelLeftX >= row.cardLeftBound)
+            assertTrue(row.labelRightX < row.valueLeftX)
+            assertTrue(row.valueRightX <= row.cardRightBound - 7.9f)
+            assertTrue(row.valueRightX <= maxX)
+        }
+
+        // 2. ORDER BILL SUMMARY amounts right-align to exact same X as Package Total (zero shared TextPaint drift)
+        val pkgAnchor = report.packageTotalRightAnchorX
+        assertTrue(pkgAnchor != null)
+        assertTrue(report.billSummaryRows.any { it.label == "Total Order Bill" })
+        assertTrue(report.billSummaryRows.any { it.label == "Total Paid Till Date" })
+        assertTrue(report.billSummaryRows.any { it.label == "Balance Due" })
+        report.billSummaryRows.forEach { row ->
+            assertTrue(row.labelAlignLeft)
+            assertTrue(row.valueAlignRight)
+            assertEquals(pkgAnchor!!, row.valueRightAnchorX, 0.01f)
+            assertTrue(row.labelLeftX >= minX)
+            assertTrue(row.valueRightAnchorX <= row.cardRightBound - 9f)
+            assertTrue(row.valueRightAnchorX <= maxX)
+        }
+
+        // 3. Long comma-separated Address wraps safely and sits strictly right of its label
+        val addressRow = report.leftInfoRows.first { it.label == "Address" }
+        assertTrue(addressRow.wrappedValue.contains(",\u200B"))
+        assertTrue(addressRow.labelRightX < addressRow.valueLeftX)
+        assertTrue(addressRow.valueRightX <= addressRow.cardRightBound - 7.9f)
+
+        // 4. Long Model / Colour sits strictly right of its label inside the card
+        val modelRow = report.rightInfoRows.first { it.label == "Model / Colour" }
+        assertEquals("JEEP NEW COMPASS LTD D O MT • EXOTICA RED+BLACK", modelRow.rawValue)
+        assertTrue(modelRow.labelRightX < modelRow.valueLeftX)
+        assertTrue(modelRow.valueRightX <= modelRow.cardRightBound - 7.9f)
+    }
 }
